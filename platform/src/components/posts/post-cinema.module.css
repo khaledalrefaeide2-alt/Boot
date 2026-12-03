@@ -109,7 +109,7 @@
   display: block;
   min-width: 0;
   color: var(--cinema-ink);
-  font-size: clamp(1.04rem, 6.1cqi, 1.5rem);
+  font-size: clamp(.875rem, 4.9cqi, 1.125rem);
   font-weight: 700;
   line-height: 1.55;
   overflow-wrap: anywhere;
