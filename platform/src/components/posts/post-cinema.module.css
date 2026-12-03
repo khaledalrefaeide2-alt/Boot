@@ -1,0 +1,142 @@
+.frame {
+  --cinema-ink: #f7f4ff;
+  --cinema-accent: #d9ccff;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: clamp(23.5rem, 142cqi, 29rem);
+  flex-direction: column;
+  gap: .7rem;
+  padding: .95rem;
+  overflow: hidden;
+  border: 1px solid #71628a;
+  border-radius: 1.35rem;
+  background:
+    radial-gradient(ellipse at 86% 4%, #48355d 0%, transparent 64%),
+    linear-gradient(148deg, #27283b, #15141e 74%);
+  box-shadow: 0 10px 28px -18px #0d081eaa;
+  color: var(--cinema-ink);
+}
+.cover, .shade, .outline { position: absolute; pointer-events: none; }
+.cover { inset: 0; z-index: -3; }
+.shade {
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(180deg, #10101ac4, #11111b27 27%, #10101a42 43%, #110f1aee 80%, #100e17 100%);
+}
+.outline {
+  inset: .42rem;
+  z-index: -1;
+  border: 1px solid #e6dcff55;
+  border-radius: .98rem;
+}
+.header, .author, .byline, .format, .footer, .play, .original, .menuToggle {
+  display: flex;
+  align-items: center;
+}
+.header { position: relative; z-index: 2; justify-content: space-between; gap: .45rem; }
+.author {
+  min-width: 0;
+  gap: .42rem;
+  padding: .22rem .29rem .24rem .58rem;
+  border: 1px solid #fff2;
+  border-radius: 1.5rem;
+  background: #171421ef;
+}
+.author > :first-child { width: 1.8rem; height: 1.8rem; flex: none; font-size: .72rem; }
+.authorName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cinema-ink);
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.byline { min-width: 0; gap: .25rem; color: #e2d9ed; font-size: .65rem; line-height: 1.45; }
+.byline time { white-space: nowrap; flex: none; }
+.menu { position: relative; flex: none; }
+.menuToggle, .play, .original { justify-content: center; border-radius: 50%; }
+.menuToggle {
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 1px solid #fff3;
+  background: #1a1525f2;
+  color: var(--cinema-ink);
+  cursor: pointer;
+  list-style: none;
+}
+.menuToggle::-webkit-details-marker { display: none; }
+.deleteAction {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + .35rem);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .78rem;
+  border: 1px solid #9b7585;
+  border-radius: .68rem;
+  background: #251b2d;
+  color: #ffd8da;
+  white-space: nowrap;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.stage { display: grid; flex: 1; min-height: 4.5rem; place-items: center; }
+.play {
+  width: 3.15rem;
+  height: 3.15rem;
+  border: 1px solid #eee6ff85;
+  background: #14101ecc;
+  color: var(--cinema-ink);
+}
+.textIcon { color: #e1d1ff; opacity: .72; }
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: .48rem;
+  padding: .6rem .35rem .25rem;
+  border-radius: .8rem;
+  background: linear-gradient(180deg, #15111b9c, #15111bdb);
+}
+.format { min-height: 1rem; gap: .48rem; color: #e3d5ff; font-size: .72rem; }
+.format:empty { display: none; }
+.snippet {
+  display: block;
+  min-width: 0;
+  color: var(--cinema-ink);
+  font-size: clamp(1.04rem, 6.1cqi, 1.5rem);
+  font-weight: 700;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.snippet mark { color: #221736; background: #ffe294; }
+.footer {
+  justify-content: space-between;
+  gap: .45rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: .35rem .5rem;
+  border: 1px solid #efddff33;
+  border-radius: .85rem;
+  background: #241d31;
+}
+.metrics { display: grid; flex: 1; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .26rem .55rem; }
+.metrics > span { gap: .22rem; font-size: .69rem; }
+.metrics svg { width: .8rem; height: .8rem; }
+.original { width: 2.55rem; height: 2.55rem; flex: none; background: var(--cinema-accent); color: #201334; }
+.authorName:hover, .snippet:hover { color: #e9dfff; text-decoration: underline; }
+.menuToggle:hover, .play:hover, .deleteAction:hover { background: #3e2c4e; }
+.original:hover { background: #f1e8ff; }
+.frame :is(a, summary, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@container (min-width: 26rem) { .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media print {
+  .frame { min-height: auto; color: #15111c; background: #fff; border-color: #aaa; print-color-adjust: exact; }
+  .cover, .shade, .stage, .outline, .menu { display: none; }
+  .content { background: none; }
+  .snippet, .format { color: #15111c; }
+}
