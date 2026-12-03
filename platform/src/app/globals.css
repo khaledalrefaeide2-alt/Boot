@@ -1167,3 +1167,79 @@
     background: var(--surface);
   }
 }
+
+/* Workspace surface system. Text, data colors and input outlines keep existing tokens. */
+.workspace-brand {
+  min-height: 4.5rem;
+  margin-block-end: .55rem;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, var(--sidebar-hover), var(--sidebar));
+}
+
+.workspace-nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: .7rem;
+  width: .2rem;
+  border-radius: 999px;
+  background: var(--sidebar-active-foreground);
+}
+
+.app-toolbar {
+  box-shadow: var(--elev-1);
+}
+
+.app-main {
+  background-image: radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 48rem);
+  background-repeat: no-repeat;
+}
+
+.analytics-intro {
+  min-height: 9rem;
+  border: 1px solid var(--border);
+  border-radius: 1.35rem;
+  padding: clamp(1rem, 3vw, 1.8rem);
+  box-shadow: var(--elev-1);
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 65%),
+    linear-gradient(125deg, var(--surface), var(--surface-2));
+}
+
+.analytics-intro-icon {
+  color: var(--primary-foreground);
+  background: linear-gradient(150deg, var(--primary), var(--primary-hover));
+  box-shadow: var(--elev-2);
+}
+
+.analytics-filters {
+  border-radius: 1.15rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+
+.analytics-filters > .analytics-filter-controls {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.analytics-kpis .metric-tile {
+  min-height: 9.25rem;
+  border-block-start: 3px solid var(--primary);
+  border-radius: 1.15rem;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--primary) 5%, var(--surface)));
+}
+
+.analytics-detail-grid .metric-tile {
+  padding: clamp(.85rem, 2vw, 1.2rem);
+}
+
+@media print {
+  .app-main, .analytics-intro, .analytics-kpis .metric-tile {
+    background: var(--surface) !important;
+    box-shadow: none;
+  }
+}
