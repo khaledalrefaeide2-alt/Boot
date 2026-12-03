@@ -35,6 +35,9 @@ export interface SessionUser {
   avatarUrl: string | null;
   permissions: Permission[];
   mustChangePassword: boolean;
+  mfaVerified: boolean;
+  mfaVerifiedFor: string | null;
+  mfaSetupRequired: boolean;
   sessionId: string;
 }
 
@@ -45,7 +48,7 @@ function sessionMaxAgeSeconds(): number {
 /** إنشاء جلسة جديدة وتثبيت كوكيز آمنة */
 export async function createSession(
   userId: string,
-  meta: { ipAddress?: string | null; userAgent?: string | null } = {},
+  meta: { ipAddress?: string | null; userAgent?: string | null; mfaVerifiedFor?: string | null } = {},
 ): Promise<void> {
   const token = generateToken(32);
   const csrfSecret = generateToken(24);
@@ -56,6 +59,7 @@ export async function createSession(
       userId,
       tokenHash: hashToken(token),
       csrfSecret,
+      mfaVerifiedFor: meta.mfaVerifiedFor ?? null,
       expiresAt,
       ipAddress: meta.ipAddress ?? null,
       userAgent: meta.userAgent?.slice(0, 500) ?? null,
@@ -121,6 +125,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
       id: true,
       expiresAt: true,
       revokedAt: true,
+      mfaVerifiedFor: true,
       user: {
         select: {
           id: true,
@@ -133,6 +138,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
           avatarUrl: true,
           permissions: true,
           mustChangePassword: true,
+          mfaSecret: true,
         },
       },
     },
@@ -141,6 +147,18 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   if (!session || session.revokedAt || session.expiresAt.getTime() < Date.now()) return null;
   // المستخدم المعطل أو المعلّق لا يملك جلسة فعّالة مهما كان الكوكي
   if (session.user.status !== 'ACTIVE') return null;
+  const mfaVerified = Boolean(session.user.mfaSecret &&
+    session.mfaVerifiedFor === hashToken(session.user.mfaSecret));
+  if (session.user.mfaSecret && !mfaVerified) return null;
+  const mfaSetupRequired = env.REQUIRE_ADMIN_MFA && !session.user.mfaSecret &&
+    (session.user.role === 'OWNER' || session.user.role === 'ADMIN');
+  if (mfaSetupRequired && !session.user.mustChangePassword) {
+    const pagePath = (await headers()).get(PAGE_PATH_HEADER);
+    if (pagePath && pagePath !== PASSWORD_CHANGE_PAGE && pagePath !== '/profile') {
+      const { redirect } = await import('next/navigation');
+      redirect('/profile?setup-mfa=1');
+    }
+  }
 
   /*
    * صاحب كلمة المرور المؤقتة لا يرى صفحةً غير صفحة تغييرها.
@@ -174,6 +192,9 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
     permissions: effectivePermissions(session.user),
     mustChangePassword: session.user.mustChangePassword,
     sessionId: session.id,
+    mfaVerified,
+    mfaVerifiedFor: mfaVerified ? session.mfaVerifiedFor : null,
+    mfaSetupRequired,
   };
 });
 

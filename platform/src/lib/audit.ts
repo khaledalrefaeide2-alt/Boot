@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = {
   PASSWORD_RESET_REQUESTED: 'auth.password.reset_requested',
   PASSWORD_RESET_COMPLETED: 'auth.password.reset_completed',
 
+  MFA_CONFIGURED: 'auth.mfa_configured',
   USER_CREATED: 'user.created',
   USER_UPDATED: 'user.updated',
   USER_APPROVED: 'user.approved',

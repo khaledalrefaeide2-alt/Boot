@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Save, ShieldCheck } from 'lucide-react';
+import { MfaCard } from './mfa-card';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,11 +31,17 @@ export function ProfileClient({
   roleDescription,
   permissions,
   mustChangePassword,
+  mfaAvailable,
+  mfaActive,
+  mfaSetupRequired,
 }: {
   roleLabel: string;
   roleDescription: string;
   permissions: string[];
   mustChangePassword: boolean;
+  mfaAvailable: boolean;
+  mfaActive: boolean;
+  mfaSetupRequired: boolean;
 }) {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -102,6 +109,12 @@ export function ProfileClient({
         </Alert>
       )}
 
+      {!forceChange && mfaAvailable && (
+        <MfaCard active={mfaActive} required={mfaSetupRequired} />
+      )}
+      {!forceChange && mfaSetupRequired && !mfaAvailable && (
+        <Alert tone="warning" className="mb-4">إعداد المصادقة الثنائية غير متاح. تواصل مع مسؤول الاستضافة.</Alert>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="البيانات الشخصية" />

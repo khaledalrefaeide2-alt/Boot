@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { ApiError, errors, jsonError, jsonOk, parseBody, requireTrustedOrigin } from '@/lib/api';
 import { loginSchema } from '@/lib/validation/auth';
-import { verifyPassword } from '@/lib/auth/password';
+import { hashToken, verifyPassword } from '@/lib/auth/password';
 import { createSession } from '@/lib/auth/session';
 import { loginKeys, rememberDevice, trustedDeviceFor } from '@/lib/auth/login-guard';
 import {
@@ -12,6 +12,8 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 import { audit, AUDIT_ACTIONS, requestMeta } from '@/lib/audit';
+import { configuredMfaKey, consumeMfaProof, mfaAttempt, canEnrollMfa } from '@/lib/auth/mfa';
+import { env } from '@/lib/env';
 import { AUTH_MESSAGES } from '@/lib/domain/constants';
 
 /**
@@ -47,7 +49,7 @@ export async function POST(request: NextRequest) {
       throw errors.tooMany(AUTH_MESSAGES.LOCKED);
     }
 
-    const { email, password } = await parseBody(request, loginSchema);
+    const { email, password, secondFactor } = await parseBody(request, loginSchema);
 
     /*
      * الجهاز الموثوق يُحسب وحده؛ وما سواه يُحسب على البريد من عنوانه،
@@ -83,6 +85,8 @@ export async function POST(request: NextRequest) {
         failedLoginCount: true,
         lockedUntil: true,
         mustChangePassword: true,
+        mfaSecret: true,
+        mfaRecoveryHashes: true,
       },
     });
 
@@ -186,12 +190,23 @@ export async function POST(request: NextRequest) {
       throw new ApiError(403, AUTH_MESSAGES.DISABLED);
     }
 
+    if (user.mfaSecret) {
+      if (!secondFactor) return jsonOk({ mfaRequired: true }, { headers: { 'Cache-Control': 'no-store' } });
+      const key = configuredMfaKey();
+      if (!key) throw new ApiError(503, 'المصادقة الثنائية غير مهيأة على الخادم');
+      if (!(await mfaAttempt(user.id)).allowed) throw errors.tooMany('محاولات تحقق كثيرة. حاول بعد خمس دقائق.');
+      if (!(await consumeMfaProof(user, secondFactor, key))) {
+        await audit(user, { action: AUDIT_ACTIONS.LOGIN_FAILED, entityType: 'auth', entityId: user.id, summary: 'فشل التحقق بخطوتين' });
+        throw errors.badRequest('رمز المصادقة غير صحيح أو منتهٍ أو مستخدم');
+      }
+    }
+
     await prisma.user.update({
       where: { id: user.id },
       data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
 
-    await createSession(user.id, meta);
+    await createSession(user.id, { ...meta, mfaVerifiedFor: user.mfaSecret ? hashToken(user.mfaSecret) : null });
     await rememberDevice(user.email);
 
     // الدخول الناجح يمسح أثر المحاولات الفاشلة على كل المفاتيح
@@ -205,7 +220,8 @@ export async function POST(request: NextRequest) {
     );
 
     return jsonOk({
-      redirectTo: user.mustChangePassword ? '/profile?change-password=1' : '/',
+      redirectTo: user.mustChangePassword ? '/profile?change-password=1' :
+        (env.REQUIRE_ADMIN_MFA && canEnrollMfa(user.role) && !user.mfaSecret ? '/profile?setup-mfa=1' : '/'),
       user: { id: user.id, name: user.name, role: user.role },
     });
   } catch (error) {

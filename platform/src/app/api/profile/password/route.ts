@@ -10,7 +10,7 @@ import { checkRateLimit, recordFailedAttempt, resetRateLimit, RATE_LIMITS } from
 /** تغيير كلمة المرور — يُبطل كل الجلسات الأخرى ويُنشئ جلسة جديدة للمستخدم */
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireAuth({ allowPendingPasswordChange: true });
+    const user = await requireAuth({ allowPendingPasswordChange: true, allowPendingMfa: true });
     await requireCsrf();
 
     /*
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     });
 
     await revokeAllSessions(user.id);
-    await createSession(user.id, await requestMeta());
+    await createSession(user.id, { ...(await requestMeta()), mfaVerifiedFor: user.mfaVerifiedFor });
 
     await audit(user, {
       action: AUDIT_ACTIONS.PASSWORD_CHANGED,

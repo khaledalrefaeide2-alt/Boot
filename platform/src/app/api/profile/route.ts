@@ -5,7 +5,7 @@ import { updateProfileSchema } from '@/lib/validation/auth';
 
 export async function GET() {
   try {
-    const user = await requireAuth({ allowPendingPasswordChange: true });
+    const user = await requireAuth({ allowPendingPasswordChange: true, allowPendingMfa: true });
     const profile = await prisma.user.findUnique({
       where: { id: user.id },
       select: {

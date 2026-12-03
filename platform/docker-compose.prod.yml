@@ -62,6 +62,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-monitor}:${POSTGRES_PASSWORD:?عرّف POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-monitoring}?schema=public
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: ${SESSION_SECRET:?عرّف SESSION_SECRET — ولّده بـ openssl rand -base64 48}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
       APP_URL: https://${APP_DOMAIN}
       APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-}

@@ -27,6 +27,8 @@ export function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [secondFactor, setSecondFactor] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -38,8 +40,18 @@ export function LoginForm() {
     setLoading(true);
 
     try {
-      const result = await api.post<{ redirectTo: string }>('/api/auth/login', { email, password });
-      const target = safeNextPath(nextPath) ?? result.redirectTo;
+      const result = await api.post<{ redirectTo?: string; mfaRequired?: boolean }>(
+        '/api/auth/login', { email, password, ...(mfaRequired ? { secondFactor } : {}) },
+      );
+      if (result.mfaRequired) {
+        setMfaRequired(true);
+        setLoading(false);
+        return;
+      }
+      setPassword('');
+      setSecondFactor('');
+      const target = result.redirectTo && result.redirectTo !== '/'
+        ? result.redirectTo : (safeNextPath(nextPath) ?? '/');
       router.replace(target);
       router.refresh();
     } catch (err) {
@@ -57,7 +69,7 @@ export function LoginForm() {
     <Card>
       <CardHeader
         title="تسجيل الدخول"
-        description="أدخل بيانات حسابك للوصول إلى لوحة الرصد"
+        description={mfaRequired ? "أكمل تسجيل الدخول برمز تطبيق المصادقة أو رمز استرداد" : "أدخل بيانات حسابك للوصول إلى لوحة الرصد"}
       />
       <CardBody>
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -66,6 +78,7 @@ export function LoginForm() {
             <Alert tone="info">انتهت جلستك، سجّل الدخول من جديد للمتابعة.</Alert>
           )}
 
+          {!mfaRequired && <>
           <Input
             label="البريد الإلكتروني"
             type="email"
@@ -94,10 +107,31 @@ export function LoginForm() {
             required
           />
 
-          <Button type="submit" className="w-full" loading={loading} size="lg">
+          </>}
+          {mfaRequired && (
+            <Input
+              label="رمز المصادقة أو رمز الاسترداد"
+              autoComplete="one-time-code"
+              maxLength={32}
+              value={secondFactor}
+              onChange={(event) => setSecondFactor(event.target.value)}
+              dir="ltr"
+              autoFocus
+              required
+            />
+          )}
+          <Button type="submit" className="w-full" disabled={mfaRequired && !secondFactor.trim()} loading={loading} size="lg">
             {!loading && <LogIn className="h-4 w-4" aria-hidden />}
-            دخول
+            {mfaRequired ? 'تحقق' : 'دخول'}
           </Button>
+          {mfaRequired && (
+            <Button type="button" variant="ghost" disabled={loading} onClick={() => {
+              setMfaRequired(false);
+              setPassword('');
+              setSecondFactor('');
+              setError(null);
+            }}>العودة إلى تسجيل الدخول</Button>
+          )}
 
           <div className="flex items-center justify-between pt-1 text-xs">
             <Link href="/forgot-password" className="text-primary-text hover:underline">
