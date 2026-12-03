@@ -297,7 +297,7 @@ async function askModel(parsed: ParsedSearch): Promise<string[][]> {
         { role: 'system', content: PROMPT },
         { role: 'user', content: listing },
       ],
-      { effort: 'low' },
+      { effort: 'low', useAnalysisModel: true },
     );
 
     const parsedJson: unknown = JSON.parse(stripFence(content));

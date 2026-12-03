@@ -19,6 +19,7 @@ import { REASONING_EFFORTS, type ReasoningEffort } from './model-params';
  * نموذج استدلال كتبه صراحةً.
  */
 export const DEFAULT_CHAT_MODEL = 'gpt-4o-mini';
+export const DEFAULT_ASSISTANT_MODEL = 'gpt-6.1-terra';
 
 /*
  * عمق التفكير — يسري على نماذج الاستدلال وحدها، ويُتجاهَل لغيرها.
@@ -39,6 +40,7 @@ const effort = (fallback: ReasoningEffort) =>
 const schema = z.object({
   OPENAI_API_KEY: z.string().trim().min(1),
   OPENAI_CHAT_MODEL: z.string().trim().min(1).default(DEFAULT_CHAT_MODEL),
+  OPENAI_ASSISTANT_MODEL: z.string().trim().min(1).default(DEFAULT_ASSISTANT_MODEL),
   OPENAI_EMBED_MODEL: z.string().trim().min(1).default('text-embedding-3-small'),
   // أدنى عمق افتراضاً للمهمّتين: رموز التفكير تُحتسب مخرجات، ومن أراد أعمق رفعه بنفسه
   OPENAI_ANALYSIS_EFFORT: effort('low'),
@@ -48,6 +50,7 @@ const schema = z.object({
 export interface AssistantConfig {
   openaiApiKey: string;
   chatModel: string;
+  assistantModel: string;
   embedModel: string;
   /** عمق التفكير في تصنيف المنشورات */
   analysisEffort: ReasoningEffort;
@@ -93,6 +96,7 @@ export function getAssistantConfig(): AssistantConfig {
   const parsed = schema.safeParse({
     OPENAI_API_KEY: process.env.OPENAI_API_KEY,
     OPENAI_CHAT_MODEL: process.env.OPENAI_CHAT_MODEL,
+    OPENAI_ASSISTANT_MODEL: process.env.OPENAI_ASSISTANT_MODEL?.trim() || undefined,
     OPENAI_EMBED_MODEL: process.env.OPENAI_EMBED_MODEL,
     // السلسلة الفارغة تُعامَل غياباً: `KEY=""` في ملف البيئة يعني «الافتراضي»
     OPENAI_ANALYSIS_EFFORT: process.env.OPENAI_ANALYSIS_EFFORT?.trim() || undefined,
@@ -124,6 +128,7 @@ export function getAssistantConfig(): AssistantConfig {
   return {
     openaiApiKey: parsed.data.OPENAI_API_KEY,
     chatModel: parsed.data.OPENAI_CHAT_MODEL,
+    assistantModel: parsed.data.OPENAI_ASSISTANT_MODEL,
     embedModel: parsed.data.OPENAI_EMBED_MODEL,
     analysisEffort: parsed.data.OPENAI_ANALYSIS_EFFORT,
     assistantEffort: parsed.data.OPENAI_ASSISTANT_EFFORT,

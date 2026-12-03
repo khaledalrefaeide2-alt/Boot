@@ -79,6 +79,7 @@ services:
       # وحده، ولا يصل إلى داخل الحاوية إلا ما يُذكر هنا. وغياب هذا السطر
       # كان يجعل المفتاح موجوداً في .env وغائباً عن التطبيق تماماً.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_ASSISTANT_MODEL: ${OPENAI_ASSISTANT_MODEL:-gpt-6.1-terra}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
       OPENAI_EMBED_MODEL: ${OPENAI_EMBED_MODEL:-text-embedding-3-small}
       OPENAI_ANALYSIS_EFFORT: ${OPENAI_ANALYSIS_EFFORT:-low}
@@ -135,6 +136,7 @@ services:
       # وحده، ولا يصل إلى داخل الحاوية إلا ما يُذكر هنا. وغياب هذا السطر
       # كان يجعل المفتاح موجوداً في .env وغائباً عن التطبيق تماماً.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_ASSISTANT_MODEL: ${OPENAI_ASSISTANT_MODEL:-gpt-6.1-terra}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
       OPENAI_EMBED_MODEL: ${OPENAI_EMBED_MODEL:-text-embedding-3-small}
       OPENAI_ANALYSIS_EFFORT: ${OPENAI_ANALYSIS_EFFORT:-low}
