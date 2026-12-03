@@ -231,6 +231,7 @@ export function PostsClient({
               <PostCard
                 key={post.id}
                 post={post}
+                variant="cinematic"
                 canReview={canReview}
                 query={filters.q}
                 onDelete={canDelete ? setDeleteTarget : undefined}
