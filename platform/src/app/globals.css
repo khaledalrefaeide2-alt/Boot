@@ -1243,3 +1243,138 @@
     box-shadow: none;
   }
 }
+
+/* Analytics v2: a recognizable opening, quieter controls, and a clear focal metric. */
+.analytics-intro.analytics-intro-v2 {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(12rem, 21vw, 15rem);
+  border-color: #33496c;
+  border-radius: 1.6rem;
+  padding: clamp(1.2rem, 3vw, 2.4rem);
+  background:
+    radial-gradient(ellipse at 90% 7%, #254777, transparent 60%),
+    radial-gradient(ellipse at 1% 110%, #09546a, transparent 53%),
+    linear-gradient(120deg, #0c1831, #182755);
+  box-shadow: 0 12px 36px rgb(10 25 52 / .16);
+}
+
+.analytics-intro-v2::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(207 232 255 / .1) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(207 232 255 / .1) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(108deg, black -25%, transparent 65%);
+}
+
+.analytics-intro-v2 h1 {
+  color: #f7fbff;
+  font-size: clamp(2rem, 1.6rem + 1.75vw, 3.4rem);
+  line-height: 1.12;
+}
+
+.analytics-intro-v2 .eyebrow {
+  color: #8bebdf;
+  font-weight: 700;
+}
+
+.analytics-intro-v2 p:not(.eyebrow) {
+  color: #d2e3f5;
+  line-height: 1.7;
+}
+
+.analytics-intro-v2 .analytics-intro-icon {
+  color: #b8fff0;
+  background: linear-gradient(140deg, #24566e, #273767);
+  border: 1px solid #6686aa;
+  box-shadow: 0 8px 24px rgb(6 22 45 / .4), inset 0 1px #ffffff25;
+}
+
+.analytics-intro-v2 .analytics-hero-secondary {
+  color: #f0f7ff;
+  background: #1d3457;
+  border-color: #8097b4;
+}
+
+.analytics-intro-v2 .analytics-hero-secondary:hover {
+  background: #294974;
+}
+
+.analytics-intro-v2 .analytics-hero-primary {
+  color: #083335;
+  background: #86edda;
+  border-color: #86edda;
+}
+
+.analytics-intro-v2 .analytics-hero-primary:hover {
+  background: #b0f6ea;
+}
+
+.analytics-intro-v2 :is(.analytics-hero-primary, .analytics-hero-secondary):focus-visible {
+  outline: 2px solid #f0f9ff;
+  outline-offset: 3px;
+}
+
+.analytics-filters-v2 .analytics-filters-heading {
+  padding-block-end: .2rem;
+}
+
+.analytics-kpis-v2 .metric-tile {
+  min-height: 8.5rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.analytics-kpis-v2 .analytics-lead-tile {
+  color: #eaf4ff;
+  background:
+    radial-gradient(ellipse at 10% 125%, #15596a, transparent 70%),
+    linear-gradient(135deg, #17344b, #122343);
+  border-color: #385676;
+}
+
+.analytics-kpis-v2 .analytics-lead-tile .text-heading {
+  color: #f4fbff;
+}
+
+.analytics-kpis-v2 .analytics-lead-tile .text-muted-foreground {
+  color: #c2d8ec;
+}
+
+.analytics-kpis-v2 .analytics-lead-tile svg:not(.lucide) {
+  color: #72e3d3;
+}
+
+.analytics-trends :is(.recharts-wrapper, .recharts-surface):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@media (max-width: 639px) {
+  .analytics-intro-v2 .no-print > a:first-child {
+    flex-basis: 100%;
+  }
+}
+
+@media print {
+  .analytics-intro.analytics-intro-v2,
+  .analytics-kpis-v2 .analytics-lead-tile {
+    color: var(--foreground);
+    border-color: var(--border);
+  }
+
+  .analytics-intro-v2 :is(h1, .eyebrow, p:not(.eyebrow)),
+  .analytics-kpis-v2 .analytics-lead-tile :is(.text-heading, .text-muted-foreground) {
+    color: var(--foreground);
+  }
+
+  .analytics-intro-v2::before {
+    display: none;
+  }
+}

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, CalendarDays, FileText, Layers, Printer, SlidersHorizontal } from 'lucide-react';
+import { Activity, ArrowDown, CalendarDays, FileText, Layers, Printer, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Reveal } from '@/components/motion/reveal';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -209,8 +209,8 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
       <PageHeader
         title="الإحصائيات"
         eyebrow="لوحة الرصد الإعلامي"
-        description="راقب نشاط النشر، وقارن أداء الحسابات والمنصات، وراجع مؤشرات التفاعل خلال الفترة المحددة."
-        className="analytics-intro mb-5"
+        description="أهم أرقام النشر والتفاعل في مكان واحد، من النظرة السريعة إلى تفاصيل كل منصة."
+        className="analytics-intro analytics-intro-v2 mb-5"
         leading={
           <span className="analytics-intro-icon grid size-12 shrink-0 place-items-center rounded-2xl sm:size-16">
             <Activity className="size-6 sm:size-8" aria-hidden />
@@ -218,7 +218,13 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         }
         action={
           <>
-            <Button variant="secondary" onClick={() => window.print()}>
+            {stats && (
+              <a href="#analytics-trends" className={buttonVariants({ variant: 'secondary', className: 'analytics-hero-secondary' })}>
+                <ArrowDown aria-hidden />
+                الرسوم البيانية
+              </a>
+            )}
+            <Button className="analytics-hero-secondary" variant="secondary" onClick={() => window.print()}>
               <Printer aria-hidden />
               طباعة
             </Button>
@@ -233,7 +239,7 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
             {canExport && (
               <a
                 href={buildQuery('/api/reports/export', { ...params, format: 'excel' })}
-                className={buttonVariants({ variant: 'primary' })}
+                className={buttonVariants({ variant: 'primary', className: 'analytics-hero-primary' })}
               >
                 <FileText aria-hidden />
                 تصدير التقرير
@@ -243,7 +249,7 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         }
       />
 
-      <section className="analytics-filters mb-7 no-print" aria-labelledby="analytics-filters-title">
+      <section className="analytics-filters analytics-filters-v2 mb-6 no-print" aria-labelledby="analytics-filters-title">
         <div className="analytics-filters-heading flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
           <h2 id="analytics-filters-title" className="flex items-center gap-2 text-sm font-bold text-heading">
             <SlidersHorizontal className="size-4 text-primary-text" aria-hidden />
@@ -281,9 +287,10 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         <>
           <div className="mb-8 space-y-7">
             <AnalyticsSection id="analytics-summary" title="المؤشرات الرئيسية" description="أهم الأرقام لمراجعة الأداء سريعًا" icon={Activity}>
-              <StatGrid count={4} className="analytics-kpis">
+              <StatGrid count={4} className="analytics-kpis analytics-kpis-v2">
             <StatCard
               label="إجمالي المنشورات"
+                  className="analytics-lead-tile"
               value={stats.totalPosts}
               icon={METRIC_ICONS.posts}
               tint="sky"
@@ -317,6 +324,27 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
             />
               </StatGrid>
             </AnalyticsSection>
+            <div id="analytics-trends" className="analytics-trends scroll-mt-24">
+              <AnalyticsSection id="analytics-trends-title" title="اتجاهات الفترة" description="تطوّر التفاعل وتوزّع المنشورات بحسب المنصّة" icon={Activity}>
+                <div className="grid gap-4 lg:grid-cols-5">
+                  <div className="min-w-0 lg:col-span-3">
+                    <TimelineChart
+                      title="تطور التفاعل"
+                      description="مجموع الإعجابات والتعليقات والمشاركات والحفظ في كل يوم"
+                      data={series}
+                      metric="engagement"
+                      action={<PeriodTag range={filters.range} from={filters.from} to={filters.to} />}
+                    />
+                  </div>
+                  <div className="min-w-0 lg:col-span-2">
+                    <PlatformShareBars
+                      data={breakdowns.data?.byPlatform ?? []}
+                      action={<PeriodTag range={filters.range} from={filters.from} to={filters.to} />}
+                    />
+                  </div>
+                </div>
+              </AnalyticsSection>
+            </div>
             <AnalyticsSection id="analytics-details" title="تفاصيل النشر والتفاعل" description="نشاط النشر ومكوّنات التفاعل ومصادر الرصد" icon={Layers}>
               <StatGrid count={8} className="analytics-detail-grid">
             <StatCard
@@ -445,29 +473,6 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         </Card>
       ) : (
         <div className="space-y-6">
-          {/*
-            الصفّ الأوّل كما في المرجع: التوزيع على المنصّات في البداية
-            (يمين) وتطوّر التفاعل أعرض منه في النهاية (يسار). والتفاعل أعرض
-            لأنّه سلسلةٌ زمنية تحتاج طولاً لتُقرأ، والتوزيع ثلاثة أسطر.
-          */}
-          <div className="grid gap-6 lg:grid-cols-5">
-            <div className="min-w-0 lg:col-span-2">
-              <PlatformShareBars
-                data={breakdowns.data?.byPlatform ?? []}
-                action={<PeriodTag range={filters.range} />}
-              />
-            </div>
-            <div className="min-w-0 lg:col-span-3">
-              <TimelineChart
-                title="تطور التفاعل"
-                description="مجموع الإعجابات والتعليقات والمشاركات والحفظ في كل يوم"
-                data={series}
-                metric="engagement"
-                action={<PeriodTag range={filters.range} />}
-              />
-            </div>
-          </div>
-
           {/*
             التوزيع على المنصّات لا يتكرّر قرصاً هنا: الأشرطة أعلاه تقوله
             بأرقامه ونِسَبه، وقرصٌ بجوارها يعرض الشيء نفسه بشكلٍ أضعف.
