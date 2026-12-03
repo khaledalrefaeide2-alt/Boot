@@ -4,7 +4,12 @@ import { useState } from 'react';
 
 import Link from 'next/link';
 import {
+  ArrowUpRight,
   ChevronDown,
+  Ellipsis,
+  FileText,
+  Images,
+  Play,
   Clock,
   Eye,
   ExternalLink,
@@ -20,6 +25,8 @@ import { AccountAvatar } from '@/components/ui/avatar';
 import { useCan } from '@/lib/auth/permissions-client';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { PostThumb } from '@/components/posts/post-thumb';
+import { RemoteMedia } from '@/components/posts/remote-media';
+import cinema from './post-cinema.module.css';
 import { TD, TH, THead, TR } from '@/components/ui/table';
 import {
   CONTENT_LABELS,
@@ -341,19 +348,21 @@ function EngagementStat({
   icon: Icon,
   value,
   label,
+  cinematic = false,
 }: {
   icon: typeof ThumbsUp;
   value: number;
   label: string;
+  cinematic?: boolean;
 }) {
   const { amount, unit } = splitUnit(formatCompactNumber(value));
   return (
     <span
-      className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"
+      className={cn("flex min-w-0 items-center gap-1 whitespace-nowrap text-xs", cinematic ? "text-white/85" : "text-muted-foreground")}
       title={`${label}: ${formatNumber(value)}`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="num font-medium text-foreground">{amount}</span>
+      <span className={cn("num font-medium", cinematic ? "text-white" : "text-foreground")}>{amount}</span>
       {unit && <span>{unit}</span>}
       <span className="sr-only">{label}</span>
     </span>
@@ -404,8 +413,10 @@ export function PostCard({
   canReview,
   onDelete,
   query,
+  variant = 'standard',
 }: {
   post: PostListItemView;
+  variant?: 'standard' | 'cinematic';
   canReview?: boolean;
   /** سطرُ البحث الجاري — يُبرَز موضعُه في المقتطف */
   query?: string;
@@ -427,6 +438,163 @@ export function PostCard({
   /* أخطر وسمٍ وحده — القائمة كاملةً في صفحة المنشور */
   const topLabelKey = sortLabels(post.analysis?.labels ?? [])[0];
   const topLabel = topLabelKey ? CONTENT_LABELS[topLabelKey] : undefined;
+
+  const classification = (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ClassificationBadge
+          analysis={post.analysis}
+          onClick={post.analysis ? () => setShowAnalysis((open) => !open) : undefined}
+          expanded={showAnalysis}
+        />
+        {severity && (
+          <Badge tone={severity.tone} size="sm" title={`درجة الخطورة: ${severity.label}`}>
+            <span className="sr-only">خطورة </span>
+            {severity.label}
+          </Badge>
+        )}
+        {topLabel && (
+          <Badge tone={topLabel.tone} size="sm" className="hidden @[17rem]:inline-flex">
+            {topLabel.label}
+          </Badge>
+        )}
+        {post.topic && (
+          <Badge tone="info" size="sm" className="hidden @[20rem]:inline-flex">
+            {post.topic.name}
+          </Badge>
+        )}
+        {post.isHidden && canReview && (
+          <Badge tone="warning" size="sm">
+            <EyeOff className="h-3 w-3" aria-hidden />
+            مخفي
+          </Badge>
+        )}
+      </div>
+  );
+  if (variant === 'cinematic') {
+    const cover = post.thumbnailUrl || post.imageUrl || '';
+    const hasCover = Boolean(cover || post.mediaKey);
+    const isVideo = Boolean(post.videoUrl) || post.postType === 'VIDEO' || post.postType === 'REEL';
+    const extraCount = Math.max(0, (post.mediaUrls?.length ?? 0) - 1);
+    const detailHref = `/posts/${post.id}`;
+    const originalHref = safeExternalUrl(post.url);
+    const type = POST_TYPE_LABELS[post.postType as keyof typeof POST_TYPE_LABELS];
+
+    return (
+      <article className="@container flex min-w-0 flex-col gap-2 print-avoid-break" data-post-card="cinematic">
+        <div className={cinema.frame}>
+          {hasCover && (
+            <RemoteMedia
+              key={`${cover}:${post.mediaKey ?? ''}`}
+              src={cover}
+              mediaKey={post.mediaKey}
+              fallback="hide"
+              className={cinema.cover}
+            />
+          )}
+          <div className={cinema.shade} aria-hidden />
+          <div className={cinema.outline} aria-hidden />
+          <header className={cinema.header}>
+            <div className={cinema.author}>
+              <AccountAvatar name={post.account.name} src={post.account.avatarUrl} mediaKey={post.account.avatarKey} />
+              <div className="min-w-0">
+                <AccountName id={post.account.id} name={post.account.name} className={cinema.authorName} />
+                <div className={cinema.byline}>
+                  {post.publishedAt && (
+                    <time dateTime={post.publishedAt} title={formatDateTime(post.publishedAt)}>
+                      {formatPublishedAt(post.publishedAt)}
+                    </time>
+                  )}
+                  {post.publishedAt && <span aria-hidden>·</span>}
+                  <span className="truncate" title={platformLabel(post.platform)}>{post.platform.name}</span>
+                </div>
+              </div>
+            </div>
+            {onDelete && (
+              <details
+                className={cinema.menu}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && event.currentTarget.open) {
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                  }
+                }}
+              >
+                <summary className={cinema.menuToggle} aria-label={`خيارات منشور ${post.account.name}`}>
+                  <Ellipsis size={18} aria-hidden />
+                </summary>
+                <button
+                  type="button"
+                  className={cinema.deleteAction}
+                  onClick={(event) => {
+                    const menu = event.currentTarget.closest('details');
+                    if (menu) {
+                      menu.open = false;
+                      menu.querySelector('summary')?.focus();
+                    }
+                    onDelete(post);
+                  }}
+                >
+                  <Trash2 size={15} aria-hidden />
+                  حذف المنشور
+                </button>
+              </details>
+            )}
+          </header>
+          <div className={cinema.stage}>
+            {isVideo ? (
+              <Link href={detailHref} prefetch={false} aria-label="فتح الفيديو في تفاصيل المنشور" className={cinema.play}>
+                <Play size={22} fill="currentColor" aria-hidden />
+              </Link>
+            ) : !hasCover ? (
+              <FileText size={32} strokeWidth={1.4} className={cinema.textIcon} aria-hidden />
+            ) : null}
+          </div>
+          <div className={cinema.content}>
+            <div className={cinema.format}>
+              {(type || isVideo) && <span>{type ?? 'فيديو'}</span>}
+              {extraCount > 0 && (
+                <span className="inline-flex items-center gap-1" title={`${extraCount} وسائط إضافية`}>
+                  <Images size={13} aria-hidden />
+                  <bdi dir="ltr">+{extraCount}</bdi>
+                  <span className="sr-only">وسائط إضافية</span>
+                </span>
+              )}
+            </div>
+            <Link href={detailHref} className={cinema.snippet}>
+              <p className="line-clamp-3">
+                {post.text ? <PostSnippet text={post.text} query={query} limit={165} /> : 'منشور بلا نص'}
+              </p>
+            </Link>
+            {classification}
+          </div>
+          <footer className={cinema.footer}>
+            <div className={cinema.metrics}>
+              <EngagementStat icon={Eye} value={post.views} label="مشاهدات" cinematic />
+              <EngagementStat icon={ThumbsUp} value={post.likes} label="إعجابات" cinematic />
+              <EngagementStat icon={MessageSquare} value={post.comments} label="تعليقات" cinematic />
+              <EngagementStat icon={Share2} value={post.shares} label="مشاركات" cinematic />
+            </div>
+            {originalHref && (
+              <a
+                href={originalHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="عرض المنشور الأصلي"
+                title="عرض المنشور الأصلي"
+                className={cinema.original}
+              >
+                <ArrowUpRight size={18} aria-hidden />
+              </a>
+            )}
+          </footer>
+        </div>
+        {showAnalysis && <AnalysisSummary post={post} />}
+      </article>
+    );
+  }
 
   return (
     /*
@@ -553,52 +721,7 @@ export function PostCard({
           تلتفّ ثلاثة سطور؛ والحلّ أن يُخفى الزائد لا الأصل: الموضوع
           يُخفى دون ١٧rem، والموقف كلمةٌ واحدة تتّسع في كل عرض.
       */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {/*
-          نتيجة التحليل — كلمةٌ واحدة وفق معايير سياسة التصنيف في الموقع:
-          إيجابي، أو محايد، أو سلبي، أو مختلط. وما لم تبلغه المكنسة بعد
-          يُقال «بانتظار التصنيف» بصراحة، ولا تُخترع له نتيجة ولا يُخلط
-          بمن نُظر فيه ولم يُحسم — انظر `ClassificationBadge`.
-
-          واسم المقياس لقارئ الشاشة وحده: «سلبي» بلا سياق كلمةٌ معلّقة،
-          والعنوان المكتوب يأخذ سطراً في بطاقةٍ ضيّقة بلا حاجة — الشارة
-          الملوّنة في موضعها الثابت تكفي من يرى.
-        */}
-        <ClassificationBadge
-          analysis={post.analysis}
-          onClick={post.analysis ? () => setShowAnalysis((open) => !open) : undefined}
-          expanded={showAnalysis}
-        />
-        {/*
-          ★ الخطورة تسبق الموضوع في البطاقة الضيّقة.
-
-            من يمسح لوحةً من أربعٍ وعشرين بطاقة يبحث عن الخطر لا عن
-            التصنيف الموضوعي. ودرجةٌ ٢ فما فوق («يحتاج مراقبة») هي أوّل
-            ما يستحقّ أن يُرى قبل فتح المنشور — وما دونها ضجيجٌ في شبكة.
-        */}
-        {severity && (
-          <Badge tone={severity.tone} size="sm" title={`درجة الخطورة: ${severity.label}`}>
-            <span className="sr-only">خطورة </span>
-            {severity.label}
-          </Badge>
-        )}
-        {topLabel && (
-          <Badge tone={topLabel.tone} size="sm" className="hidden @[17rem]:inline-flex">
-            {topLabel.label}
-          </Badge>
-        )}
-        {post.topic && (
-          <Badge tone="info" size="sm" className="hidden @[20rem]:inline-flex">
-            {post.topic.name}
-          </Badge>
-        )}
-        {post.isHidden && canReview && (
-          <Badge tone="warning" size="sm">
-            <EyeOff className="h-3 w-3" aria-hidden />
-            مخفي
-          </Badge>
-        )}
-      </div>
+      {classification}
 
       {showAnalysis && <AnalysisSummary post={post} />}
 
