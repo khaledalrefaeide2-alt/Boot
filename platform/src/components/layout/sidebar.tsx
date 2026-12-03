@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ShieldCheck, X } from 'lucide-react';
@@ -31,13 +32,13 @@ export function SidebarContent({
   let order = 0;
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+    <div className="workspace-sidebar flex h-full flex-col bg-sidebar text-sidebar-foreground">
       {/*
         العلامة في البداية (يمين) والاسم يليها — كما في المرجع.
         والاسم من الإعدادات (`appName`) لا نصٌّ ثابت: هو اسم المنصّة الذي
         ضبطه المشغّل، وتغييره لا يمرّ بالشيفرة.
       */}
-      <div className="flex items-center gap-3 px-5 pb-5 pt-6">
+      <div className={cn("workspace-brand mx-3 mt-4 flex items-center gap-3 p-3", stagger && "pe-11")}>
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-sidebar-active text-sidebar-active-foreground shadow-elev-1">
           <ShieldCheck className="h-6 w-6" aria-hidden />
         </div>
@@ -49,8 +50,8 @@ export function SidebarContent({
           <p className="line-clamp-2 text-base font-bold leading-snug text-sidebar-heading" title={appName}>
             {appName}
           </p>
-          <p className="eyebrow eyebrow-latin mt-1 text-[0.6875rem] text-sidebar-muted">
-            Media Monitoring
+          <p className="mt-1 text-xs leading-normal text-sidebar-muted">
+            مساحة الرصد الإعلامي
           </p>
         </div>
       </div>
@@ -64,14 +65,14 @@ export function SidebarContent({
         عنصراً يُنقر.
       */}
       <nav
-        id="main-nav"
+        id={stagger ? 'mobile-main-nav' : 'main-nav'}
         className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-6"
         aria-label="التنقل الرئيسي"
       >
         {sections.map((section, index) => (
           <div
             key={section.title}
-            className={cn('space-y-1 py-4', index > 0 && 'border-t border-sidebar-border')}
+            className={cn('space-y-1 py-3.5', index > 0 && 'border-t border-sidebar-border')}
           >
             <p className="px-3 pb-2 text-xs font-semibold text-sidebar-section">{section.title}</p>
             {section.items.map((item) => {
@@ -86,7 +87,7 @@ export function SidebarContent({
                   aria-current={active ? 'page' : undefined}
                   style={delay ? ({ '--stagger': delay } as React.CSSProperties) : undefined}
                   className={cn(
-                    'flex h-11 items-center gap-3 rounded-control px-3 text-sm transition-[background-color,color] duration-150',
+                    'workspace-nav-link relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-[background-color,color] duration-150',
                     'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--sidebar-heading)]',
                     stagger && 'enter-stagger',
                     active
@@ -134,12 +135,12 @@ export function Sidebar({
       inert={!open || undefined}
       aria-hidden={!open || undefined}
       className={cn(
-        'relative z-10 hidden shrink-0 overflow-hidden bg-sidebar transition-[width] duration-200 ease-out lg:block no-print',
+        'sticky top-0 z-10 hidden h-dvh shrink-0 self-start overflow-hidden bg-sidebar transition-[width] duration-200 ease-out lg:block no-print',
         open ? 'w-sidebar' : 'w-0',
       )}
     >
       {/* عرض ثابت داخلي: بدونه ينضغط المحتوى مع العرض فيتشوّه أثناء الطيّ */}
-      <div className="sticky top-0 h-dvh w-sidebar">
+      <div className="h-full w-sidebar">
         <SidebarContent sections={sections} appName={appName} />
       </div>
     </aside>
@@ -157,6 +158,22 @@ export function MobileSidebar({
   open: boolean;
   onClose: () => void;
 }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    closeButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const closeOnWide = () => { if (wide.matches) onClose(); };
+    document.addEventListener('keydown', onKey);
+    wide.addEventListener('change', closeOnWide);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', closeOnWide);
+    };
+  }, [open, onClose]);
   if (!open) return null;
 
   return (
@@ -170,10 +187,11 @@ export function MobileSidebar({
         onClick={onClose}
         aria-hidden
       />
-      <div className="fixed inset-y-0 right-0 w-[17rem] max-w-[85vw] bg-sidebar shadow-elev-4">
+      <div className="fixed inset-y-0 end-auto start-0 w-[17rem] max-w-[85vw] bg-sidebar shadow-elev-4">
         <Button
           variant="ghost"
           size="icon"
+          ref={closeButton}
           onClick={onClose}
           className="absolute left-2 top-5 z-10 text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-heading"
           aria-label="إغلاق القائمة"

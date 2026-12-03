@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, FileText, Printer } from 'lucide-react';
+import { Activity, ArrowDown, CalendarDays, FileText, Layers, Printer, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Reveal } from '@/components/motion/reveal';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -108,14 +108,41 @@ interface BreakdownsResponse {
  * بطاقاتٌ عن ثلاثين يوماً ورسمٌ بجانبها عن سبعة، ولا يعرف القارئ أيّهما
  * يقرأ. فالرأس يقول الفترة ولا يغيّرها — شارةٌ لا قائمة.
  */
-function PeriodTag({ range }: { range: string }) {
+function PeriodTag({ range, from, to }: { range: string; from?: string; to?: string }) {
   const label =
-    range === 'all' ? 'كل الفترات' : (DATE_RANGES.find((item) => item.value === range)?.label ?? range);
+    range === 'custom' && from && to
+      ? 'من ' + from + ' إلى ' + to
+      : range === 'all' ? 'كل الفترات' : (DATE_RANGES.find((item) => item.value === range)?.label ?? range);
   return (
-    <span className="inline-flex h-9 items-center gap-2 rounded-control border border-border px-3 text-xs font-medium text-muted-foreground">
-      <CalendarDays className="h-4 w-4" aria-hidden />
-      {label}
+    <span className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted-foreground">
+      <CalendarDays className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
+      <span><bdi>{label}</bdi></span>
     </span>
+  );
+}
+
+function AnalyticsSection({
+  id, title, description, icon: Icon, children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  icon: typeof Activity;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="min-w-0">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <div>
+          <h2 id={id} className="text-lg font-bold leading-snug text-heading">{title}</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{description}</p>
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -181,10 +208,23 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
     <>
       <PageHeader
         title="الإحصائيات"
-        description="نظرة شاملة على أداء الحسابات والمنصات خلال الفترة المحددة"
+        eyebrow="لوحة الرصد الإعلامي"
+        description="أهم أرقام النشر والتفاعل في مكان واحد، من النظرة السريعة إلى تفاصيل كل منصة."
+        className="analytics-intro analytics-intro-v2 mb-5"
+        leading={
+          <span className="analytics-intro-icon grid size-12 shrink-0 place-items-center rounded-2xl sm:size-16">
+            <Activity className="size-6 sm:size-8" aria-hidden />
+          </span>
+        }
         action={
           <>
-            <Button variant="secondary" onClick={() => window.print()}>
+            {stats && (
+              <a href="#analytics-trends" className={buttonVariants({ variant: 'secondary', className: 'analytics-hero-secondary' })}>
+                <ArrowDown aria-hidden />
+                الرسوم البيانية
+              </a>
+            )}
+            <Button className="analytics-hero-secondary" variant="secondary" onClick={() => window.print()}>
               <Printer aria-hidden />
               طباعة
             </Button>
@@ -199,7 +239,7 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
             {canExport && (
               <a
                 href={buildQuery('/api/reports/export', { ...params, format: 'excel' })}
-                className={buttonVariants({ variant: 'primary' })}
+                className={buttonVariants({ variant: 'primary', className: 'analytics-hero-primary' })}
               >
                 <FileText aria-hidden />
                 تصدير التقرير
@@ -209,13 +249,22 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         }
       />
 
-      <FilterBar
-        className="mb-6"
-        filters={filters}
-        options={optionsQuery.data ?? EMPTY_OPTIONS}
-        onChange={setFilters}
-        onReset={() => setFilters(EMPTY_FILTERS)}
-      />
+      <section className="analytics-filters analytics-filters-v2 mb-6 no-print" aria-labelledby="analytics-filters-title">
+        <div className="analytics-filters-heading flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
+          <h2 id="analytics-filters-title" className="flex items-center gap-2 text-sm font-bold text-heading">
+            <SlidersHorizontal className="size-4 text-primary-text" aria-hidden />
+            نطاق الرصد
+          </h2>
+          <PeriodTag range={filters.range} from={filters.from} to={filters.to} />
+        </div>
+        <FilterBar
+          className="analytics-filter-controls"
+          filters={filters}
+          options={optionsQuery.data ?? EMPTY_OPTIONS}
+          onChange={setFilters}
+          onReset={() => setFilters(EMPTY_FILTERS)}
+        />
+      </section>
 
       {overview.isPending ? (
         <SkeletonCards count={12} className="mb-6" />
@@ -236,13 +285,12 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         </Card>
       ) : stats ? (
         <>
-          {/*
-            اثنتا عشرة بطاقة في شبكةٍ واحدة متساوية.
-            الحجم أوّلاً (كم نُشر، ومن أين)، ثم التفاعل (كم استُقبل).
-          */}
-          <StatGrid count={12} className="mb-6">
+          <div className="mb-8 space-y-7">
+            <AnalyticsSection id="analytics-summary" title="المؤشرات الرئيسية" description="أهم الأرقام لمراجعة الأداء سريعًا" icon={Activity}>
+              <StatGrid count={4} className="analytics-kpis analytics-kpis-v2">
             <StatCard
               label="إجمالي المنشورات"
+                  className="analytics-lead-tile"
               value={stats.totalPosts}
               icon={METRIC_ICONS.posts}
               tint="sky"
@@ -250,11 +298,55 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
               spark={postsSeries}
               trend={halfOverHalfChange(postsSeries)}
             />
-            {/*
-              الفترة مكتوبةٌ تحت الرقم: «منشورات الأسبوع» تُفهم أسبوعاً
-              تقويمياً، والرقم عن آخر سبعة أيام. والفرق يغيّر القراءة يوم
-              السبت مثلاً — فيُقال ما حُسب فعلاً.
-            */}
+            <StatCard
+              label="إجمالي التفاعل"
+              value={stats.totalEngagement}
+              icon={METRIC_ICONS.engagement}
+              compact
+              spark={engagementSeries}
+              trend={halfOverHalfChange(engagementSeries)}
+            />
+            <StatCard
+              label="المشاهدات"
+              value={stats.totalViews}
+              icon={METRIC_ICONS.views}
+              compact
+              spark={viewsSeries}
+              trend={halfOverHalfChange(viewsSeries)}
+            />
+            <StatCard
+              label="عدد الحسابات"
+              value={stats.accountsCount}
+              hint="الحسابات المرصودة النشطة"
+              icon={METRIC_ICONS.accounts}
+              tint="violet"
+              href="/accounts"
+            />
+              </StatGrid>
+            </AnalyticsSection>
+            <div id="analytics-trends" className="analytics-trends scroll-mt-24">
+              <AnalyticsSection id="analytics-trends-title" title="اتجاهات الفترة" description="تطوّر التفاعل وتوزّع المنشورات بحسب المنصّة" icon={Activity}>
+                <div className="grid gap-4 lg:grid-cols-5">
+                  <div className="min-w-0 lg:col-span-3">
+                    <TimelineChart
+                      title="تطور التفاعل"
+                      description="مجموع الإعجابات والتعليقات والمشاركات والحفظ في كل يوم"
+                      data={series}
+                      metric="engagement"
+                      action={<PeriodTag range={filters.range} from={filters.from} to={filters.to} />}
+                    />
+                  </div>
+                  <div className="min-w-0 lg:col-span-2">
+                    <PlatformShareBars
+                      data={breakdowns.data?.byPlatform ?? []}
+                      action={<PeriodTag range={filters.range} from={filters.from} to={filters.to} />}
+                    />
+                  </div>
+                </div>
+              </AnalyticsSection>
+            </div>
+            <AnalyticsSection id="analytics-details" title="تفاصيل النشر والتفاعل" description="نشاط النشر ومكوّنات التفاعل ومصادر الرصد" icon={Layers}>
+              <StatGrid count={8} className="analytics-detail-grid">
             <StatCard
               label="منشورات اليوم"
               value={stats.postsToday}
@@ -274,14 +366,6 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
               icon={METRIC_ICONS.month}
               tint="mint"
               hint="آخر 30 يوماً"
-            />
-            <StatCard
-              label="عدد الحسابات"
-              value={stats.accountsCount}
-              hint="الحسابات المرصودة النشطة"
-              icon={METRIC_ICONS.accounts}
-              tint="violet"
-              href="/accounts"
             />
             <StatCard
               label="عدد المنصات"
@@ -320,28 +404,14 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
               trend={halfOverHalfChange(sharesSeries)}
             />
             <StatCard
-              label="المشاهدات"
-              value={stats.totalViews}
-              icon={METRIC_ICONS.views}
-              compact
-              spark={viewsSeries}
-              trend={halfOverHalfChange(viewsSeries)}
-            />
-            <StatCard
-              label="إجمالي التفاعل"
-              value={stats.totalEngagement}
-              icon={METRIC_ICONS.engagement}
-              compact
-              spark={engagementSeries}
-              trend={halfOverHalfChange(engagementSeries)}
-            />
-            <StatCard
               label="معدل التفاعل لكل منشور"
               value={formatNumber(stats.engagementRate)}
               icon={METRIC_ICONS.rate}
               spark={rateSeries}
             />
-          </StatGrid>
+              </StatGrid>
+            </AnalyticsSection>
+          </div>
 
           <div className="mb-6 grid gap-4 sm:grid-cols-2">
             <Reveal index={0} className="h-full">
@@ -403,29 +473,6 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
         </Card>
       ) : (
         <div className="space-y-6">
-          {/*
-            الصفّ الأوّل كما في المرجع: التوزيع على المنصّات في البداية
-            (يمين) وتطوّر التفاعل أعرض منه في النهاية (يسار). والتفاعل أعرض
-            لأنّه سلسلةٌ زمنية تحتاج طولاً لتُقرأ، والتوزيع ثلاثة أسطر.
-          */}
-          <div className="grid gap-6 lg:grid-cols-5">
-            <div className="min-w-0 lg:col-span-2">
-              <PlatformShareBars
-                data={breakdowns.data?.byPlatform ?? []}
-                action={<PeriodTag range={filters.range} />}
-              />
-            </div>
-            <div className="min-w-0 lg:col-span-3">
-              <TimelineChart
-                title="تطور التفاعل"
-                description="مجموع الإعجابات والتعليقات والمشاركات والحفظ في كل يوم"
-                data={series}
-                metric="engagement"
-                action={<PeriodTag range={filters.range} />}
-              />
-            </div>
-          </div>
-
           {/*
             التوزيع على المنصّات لا يتكرّر قرصاً هنا: الأشرطة أعلاه تقوله
             بأرقامه ونِسَبه، وقرصٌ بجوارها يعرض الشيء نفسه بشكلٍ أضعف.
