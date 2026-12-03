@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { getSession, type SessionUser } from '@/lib/auth/session';
 import { getAccountScope } from '@/lib/auth/account-scope';
 import { notificationAudience } from '@/lib/notifications';
+import { essentialNotificationWhere } from '@/lib/notification-policy';
 import { SESSION_EXPIRED_PARAM } from '@/lib/auth/cookies';
 import { can, PERMISSIONS } from '@/lib/auth/rbac';
 import { getAppName } from '@/lib/settings';
@@ -18,8 +19,9 @@ import { AppShell } from './app-shell';
  */
 async function unreadNotificationCount(user: SessionUser): Promise<number> {
   try {
+    const audience = notificationAudience(user.id, user.role, await getAccountScope());
     return await prisma.notification.count({
-      where: { isRead: false, ...notificationAudience(user.id, user.role, await getAccountScope()) },
+      where: { ...essentialNotificationWhere(audience), isRead: false },
     });
   } catch {
     return 0;

@@ -6,6 +6,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/button-group';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/states';
 import { Pagination } from '@/components/ui/pagination';
@@ -33,9 +34,11 @@ export function NotificationsClient() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [view, setView] = useState<'essential' | 'history'>('essential');
+  const showHistory = view === 'history';
 
   const query = useQuery({
-    queryKey: ['notifications', page, unreadOnly],
+    queryKey: ['notifications', view, page, unreadOnly],
     queryFn: () =>
       api.get<{
         notifications: NotificationRow[];
@@ -43,7 +46,7 @@ export function NotificationsClient() {
         page: number;
         pageSize: number;
         unreadCount: number;
-      }>(buildQuery('/api/notifications', { page, pageSize: 30, unreadOnly: String(unreadOnly) })),
+      }>(buildQuery('/api/notifications', { view, page, pageSize: 30, unreadOnly: String(!showHistory && unreadOnly) })),
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['notifications'] });
@@ -69,10 +72,10 @@ export function NotificationsClient() {
     <>
       <PageHeader
         title="التنبيهات"
-        description="تنبيهات داخل الموقع فقط — لا يوجد إرسال خارجي في النسخة الأولى"
+        description="الجرس يعرض الحالات التي تحتاج متابعة فقط؛ بقية الأحداث في السجل الكامل."
         action={
           <>
-            <Button
+            {!showHistory && <Button
               variant={unreadOnly ? 'tonal' : 'secondary'}
               onClick={() => {
                 setUnreadOnly((value) => !value);
@@ -85,8 +88,8 @@ export function NotificationsClient() {
                   {data.unreadCount}
                 </Badge>
               )}
-            </Button>
-            {data && data.unreadCount > 0 && (
+            </Button>}
+            {!showHistory && data && data.unreadCount > 0 && (
               <Button onClick={() => readAllMutation.mutate()} loading={readAllMutation.isPending}>
                 <CheckCheck className="h-4 w-4" aria-hidden />
                 تعليم الكل كمقروء
@@ -96,6 +99,21 @@ export function NotificationsClient() {
         }
       />
 
+      <div className="mb-4">
+        <Segmented
+          label="عرض التنبيهات"
+          value={view}
+          onChange={(next) => {
+            setView(next);
+            setPage(1);
+            setUnreadOnly(false);
+          }}
+          options={[
+            { value: 'essential', label: 'التنبيهات الضرورية' },
+            { value: 'history', label: 'السجل الكامل' },
+          ]}
+        />
+      </div>
       <Card>
         {query.isPending ? (
           <SkeletonRows rows={8} />
@@ -104,8 +122,8 @@ export function NotificationsClient() {
         ) : !data || data.notifications.length === 0 ? (
           <EmptyState
             icon={Bell}
-            title={unreadOnly ? 'لا توجد تنبيهات غير مقروءة' : 'لا توجد تنبيهات'}
-            description="ستظهر هنا تنبيهات نتائج الاستخراج والمنشورات المرتفعة التفاعل والكلمات المهمة"
+            title={showHistory ? 'السجل فارغ' : unreadOnly ? 'لا توجد تنبيهات ضرورية غير مقروءة' : 'لا توجد تنبيهات ضرورية'}
+            description={showHistory ? 'ستظهر هنا الأحداث المسجّلة.' : 'تظهر هنا أعطال الاستخراج وطلبات الحسابات والكلمات التي فُعّل التنبيه عليها.'}
           />
         ) : (
           <>
@@ -115,7 +133,7 @@ export function NotificationsClient() {
                   key={notification.id}
                   className={cn(
                     'flex flex-wrap items-start gap-3 px-4 py-3.5 transition-colors',
-                    !notification.isRead && 'bg-primary-soft/30',
+                    !showHistory && !notification.isRead && 'bg-primary-soft/30',
                   )}
                 >
                   <Badge tone={NOTIFICATION_SEVERITY_TONE[notification.severity]} className="mt-0.5">
@@ -140,7 +158,7 @@ export function NotificationsClient() {
                         فتح
                       </LinkButton>
                     )}
-                    {!notification.isRead && (
+                    {!showHistory && !notification.isRead && (
                       <Button
                         size="sm"
                         variant="ghost"
