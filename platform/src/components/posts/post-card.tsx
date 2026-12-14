@@ -4,10 +4,12 @@ import { useState } from 'react';
 
 import Link from 'next/link';
 import {
-  ArrowUpRight,
+  ArrowUpLeft,
   ChevronDown,
   Ellipsis,
   FileText,
+  Image as Photo,
+  Film,
   Images,
   Play,
   Clock,
@@ -301,8 +303,10 @@ function PostSnippet({
   text,
   query,
   limit = 220,
+  styleLinks = false,
 }: {
   text: string;
+  styleLinks?: boolean;
   query?: string;
   /** حدُّ المعروض — البطاقة أربعة أسطر والجدول سطران */
   limit?: number;
@@ -326,7 +330,13 @@ function PostSnippet({
           </mark>
         ) : (
           // eslint-disable-next-line react/no-array-index-key -- كما أعلاه
-          <span key={index}>{segment.text}</span>
+          <span key={index}>
+            {styleLinks
+              ? segment.text.split(/(https?:\/\/[^\s]+)/gi).map((part, i) =>
+                  i % 2 ? <bdi key={i} dir="ltr" className={cinema.url}>{part}</bdi> : part,
+                )
+              : segment.text}
+          </span>
         ),
       )}
       {clippedEnd && ' …'}
@@ -356,13 +366,24 @@ function EngagementStat({
   cinematic?: boolean;
 }) {
   const { amount, unit } = splitUnit(formatCompactNumber(value));
+  if (cinematic) {
+    return (
+      <span className={cinema.metric} title={`${label}: ${formatNumber(value)}`}>
+        <Icon size={16} strokeWidth={1.75} aria-hidden />
+        <span className={cinema.number}>
+          <bdi dir="ltr">{amount}</bdi>{unit && <> <small>{unit}</small></>}
+        </span>
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  }
   return (
     <span
-      className={cn("flex min-w-0 items-center gap-1 whitespace-nowrap text-xs", cinematic ? "text-white/85" : "text-muted-foreground")}
+      className="flex min-w-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"
       title={`${label}: ${formatNumber(value)}`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className={cn("num font-medium", cinematic ? "text-white" : "text-foreground")}>{amount}</span>
+      <span className="num font-medium text-foreground">{amount}</span>
       {unit && <span>{unit}</span>}
       <span className="sr-only">{label}</span>
     </span>
@@ -478,34 +499,28 @@ export function PostCard({
     const detailHref = `/posts/${post.id}`;
     const originalHref = safeExternalUrl(post.url);
     const type = POST_TYPE_LABELS[post.postType as keyof typeof POST_TYPE_LABELS];
+    const hasStage = hasCover || isVideo;
+    const isAlbum = extraCount > 0 || post.postType === 'ALBUM';
+    const FormatIcon = isVideo ? Film : isAlbum ? Images : Photo;
+    const format = isVideo ? (post.postType === 'REEL' ? 'ريل' : 'فيديو') : type ?? 'صورة';
+    const text = post.text?.trim();
 
     return (
       <article className="@container flex min-w-0 flex-col gap-2 print-avoid-break" data-post-card="cinematic">
         <div className={cinema.frame}>
-          {hasCover && (
-            <RemoteMedia
-              key={`${cover}:${post.mediaKey ?? ''}`}
-              src={cover}
-              mediaKey={post.mediaKey}
-              fallback="hide"
-              className={cinema.cover}
-            />
-          )}
-          <div className={cinema.shade} aria-hidden />
-          <div className={cinema.outline} aria-hidden />
           <header className={cinema.header}>
             <div className={cinema.author}>
-              <AccountAvatar name={post.account.name} src={post.account.avatarUrl} mediaKey={post.account.avatarKey} />
-              <div className="min-w-0">
+              <AccountAvatar size="md" name={post.account.name} src={post.account.avatarUrl} mediaKey={post.account.avatarKey} />
+              <div className={cinema.identity} title={post.account.name}>
                 <AccountName id={post.account.id} name={post.account.name} className={cinema.authorName} />
                 <div className={cinema.byline}>
+                  <span className={cinema.platform} title={platformLabel(post.platform)}>{post.platform.name}</span>
+                  {post.publishedAt && <span aria-hidden>·</span>}
                   {post.publishedAt && (
                     <time dateTime={post.publishedAt} title={formatDateTime(post.publishedAt)}>
                       {formatPublishedAt(post.publishedAt)}
                     </time>
                   )}
-                  {post.publishedAt && <span aria-hidden>·</span>}
-                  <span className="truncate" title={platformLabel(post.platform)}>{post.platform.name}</span>
                 </div>
               </div>
             </div>
@@ -543,55 +558,81 @@ export function PostCard({
               </details>
             )}
           </header>
-          <div className={cinema.stage}>
-            {isVideo ? (
-              <Link href={detailHref} prefetch={false} aria-label="فتح الفيديو في تفاصيل المنشور" className={cinema.play}>
-                <Play size={22} fill="currentColor" aria-hidden />
-              </Link>
-            ) : !hasCover ? (
-              <FileText size={32} strokeWidth={1.4} className={cinema.textIcon} aria-hidden />
-            ) : null}
-          </div>
-          <div className={cinema.content}>
-            <div className={cinema.format}>
-              {(type || isVideo) && <span>{type ?? 'فيديو'}</span>}
-              {extraCount > 0 && (
-                <span className="inline-flex items-center gap-1" title={`${extraCount} وسائط إضافية`}>
-                  <Images size={13} aria-hidden />
-                  <bdi dir="ltr">+{extraCount}</bdi>
-                  <span className="sr-only">وسائط إضافية</span>
+          <Link href={detailHref} prefetch={false} className={hasStage ? cinema.story : cinema.textStory}>
+            {hasStage ? (
+              <span className={cinema.stage}>
+                {hasCover && (
+                  <RemoteMedia
+                    key={`${cover}:${post.mediaKey ?? ''}`}
+                    src={cover}
+                    mediaKey={post.mediaKey}
+                    fallback="hide"
+                    className={cinema.cover}
+                  />
+                )}
+                {!isVideo && (
+                  <span className={cinema.unavailable}>
+                    <Photo size={26} aria-hidden />
+                    <span>الصورة غير متاحة</span>
+                  </span>
+                )}
+                <span className={cinema.format}>
+                  <FormatIcon size={14} aria-hidden />
+                  {format}
+                  {extraCount > 0 && (
+                    <span className={cinema.extra} title={`${extraCount} وسائط إضافية`}>
+                      <bdi dir="ltr">+{extraCount}</bdi>
+                      <span className="sr-only"> وسائط إضافية</span>
+                    </span>
+                  )}
                 </span>
+                {isVideo && (
+                  <span className={cinema.play}>
+                    <Play size={18} fill="currentColor" aria-hidden />
+                    <span className="sr-only">فتح الفيديو في تفاصيل المنشور</span>
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className={cinema.textHeading}>
+                <FileText size={17} aria-hidden />
+                {post.postType === 'TEXT' ? 'منشور نصي' : type ?? 'منشور'}
+              </span>
+            )}
+            <span className={cinema.snippet} dir="auto">
+              {text ? (
+                <PostSnippet text={text} query={query} limit={hasStage ? 165 : 360} styleLinks />
+              ) : (
+                <span className={cinema.noCaption}>عرض تفاصيل المنشور</span>
               )}
-            </div>
-            <Link href={detailHref} className={cinema.snippet}>
-              <p className="line-clamp-3">
-                {post.text ? <PostSnippet text={post.text} query={query} limit={165} /> : 'منشور بلا نص'}
-              </p>
-            </Link>
+            </span>
+          </Link>
+
+          <div className={cinema.meta}>
             {classification}
-          </div>
-          <footer className={cinema.footer}>
-            <div className={cinema.metrics}>
-              <EngagementStat icon={Eye} value={post.views} label="مشاهدات" cinematic />
-              <EngagementStat icon={ThumbsUp} value={post.likes} label="إعجابات" cinematic />
-              <EngagementStat icon={MessageSquare} value={post.comments} label="تعليقات" cinematic />
-              <EngagementStat icon={Share2} value={post.shares} label="مشاركات" cinematic />
-            </div>
             {originalHref && (
               <a
                 href={originalHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="عرض المنشور الأصلي"
+                aria-label="عرض المنشور الأصلي في نافذة جديدة"
                 title="عرض المنشور الأصلي"
                 className={cinema.original}
               >
-                <ArrowUpRight size={18} aria-hidden />
+                عرض الأصل
+                <ArrowUpLeft size={16} aria-hidden />
               </a>
             )}
+          </div>
+          {showAnalysis && <div className={cinema.analysis}><AnalysisSummary post={post} /></div>}
+
+          <footer className={cinema.metrics} aria-label="إحصاءات المنشور">
+            <EngagementStat icon={Eye} value={post.views} label="مشاهدات" cinematic />
+            <EngagementStat icon={ThumbsUp} value={post.likes} label="إعجابات" cinematic />
+            <EngagementStat icon={MessageSquare} value={post.comments} label="تعليقات" cinematic />
+            <EngagementStat icon={Share2} value={post.shares} label="مشاركات" cinematic />
           </footer>
         </div>
-        {showAnalysis && <AnalysisSummary post={post} />}
       </article>
     );
   }
