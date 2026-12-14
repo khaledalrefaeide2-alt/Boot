@@ -24,8 +24,10 @@ function matches(row: Row, where: Prisma.NotificationWhereInput): boolean {
     const actual = row[key as keyof Row];
     if (value !== null && typeof value === 'object') {
       assert.deepEqual(Object.keys(value), ['in']);
-      assert(Array.isArray(value.in));
-      return value.in.includes(actual);
+      assert('in' in value, 'Expected an in filter');
+      const allowed: unknown = value.in;
+      assert(Array.isArray(allowed), 'Expected an array of allowed values');
+      return allowed.includes(actual);
     }
     return actual === value;
   });
