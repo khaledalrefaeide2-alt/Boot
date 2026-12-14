@@ -66,7 +66,7 @@ export function LoginForm() {
   }
 
   return (
-    <Card>
+    <Card className="login-form">
       <CardHeader
         title="تسجيل الدخول"
         description={mfaRequired ? "أكمل تسجيل الدخول برمز تطبيق المصادقة أو رمز استرداد" : "أدخل بيانات حسابك للوصول إلى لوحة الرصد"}
@@ -133,7 +133,7 @@ export function LoginForm() {
             }}>العودة إلى تسجيل الدخول</Button>
           )}
 
-          <div className="flex items-center justify-between pt-1 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
             <Link href="/forgot-password" className="text-primary-text hover:underline">
               نسيت كلمة المرور؟
             </Link>

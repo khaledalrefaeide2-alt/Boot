@@ -114,6 +114,8 @@ export function PostsClient({
   return (
     <>
       <PageHeader
+        scenic
+        eyebrow="الرصد الإعلامي"
         title="المنشورات"
         description={
           query.data

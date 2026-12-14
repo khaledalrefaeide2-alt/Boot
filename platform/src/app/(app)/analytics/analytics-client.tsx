@@ -207,14 +207,13 @@ export function AnalyticsClient({ canExport = false }: { canExport?: boolean }) 
   return (
     <>
       <PageHeader
+        scenic
         title="الإحصائيات"
         eyebrow="لوحة الرصد الإعلامي"
-        description="أهم أرقام النشر والتفاعل في مكان واحد، من النظرة السريعة إلى تفاصيل كل منصة."
-        className="analytics-intro analytics-intro-v2 mb-5"
+        description="تتبّع النشر والتفاعل وقارن أداء المنصات خلال الفترة المحدّدة."
+        className="analytics-intro mb-5"
         leading={
-          <span className="analytics-intro-icon grid size-12 shrink-0 place-items-center rounded-2xl sm:size-16">
-            <Activity className="size-6 sm:size-8" aria-hidden />
-          </span>
+          <Activity aria-hidden />
         }
         action={
           <>

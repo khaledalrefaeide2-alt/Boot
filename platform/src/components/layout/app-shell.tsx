@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, ChevronDown, LogOut, PanelRightClose, PanelRightOpen, Settings, User as UserIcon } from 'lucide-react';
 import { Sidebar, MobileSidebar } from './sidebar';
+import { PageFinder } from './page-finder';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -129,16 +130,6 @@ export function AppShell({
       />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        {/*
-          الشريط العلوي أبيضُ معتم بحدٍّ سفلي — لا زجاج.
-
-          الزجاج يُظهر ما تحته ممرّراً، فيصير الشريط في جدولٍ طويل لوحةً
-          تتبدّل ألوانها مع كلّ صفّ. والمعتم ثابت: أدواته تُقرأ في مكانها
-          دائماً.
-
-          الترتيب كما في المرجع: في البداية (يمين) زرّ القائمة ولوحة
-          الإدارة، وفي النهاية (يسار) التنبيهات والسمة ثم بطاقة المستخدم.
-        */}
         <header className="app-toolbar sticky top-0 z-30 flex h-[4.25rem] items-center gap-2 border-b border-border bg-surface px-3 sm:px-6 no-print">
           <Button
             variant="ghost"
@@ -165,6 +156,9 @@ export function AppShell({
             {desktopOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
           </Button>
 
+          <PageFinder sections={sections} />
+          <div className="min-w-0 flex-1" />
+
           {canAccessAdmin && (
             <Link
               href={isAdminArea ? '/' : '/admin'}
@@ -176,8 +170,6 @@ export function AppShell({
               </span>
             </Link>
           )}
-
-          <div className="flex-1" />
 
           <Link
             href="/notifications"
@@ -205,11 +197,11 @@ export function AppShell({
               aria-haspopup="menu"
               aria-label={`حساب ${user.name}`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-bold text-primary-soft-foreground">
+              <div className="user-monogram flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-bold text-primary-soft-foreground">
                 {user.name.trim().charAt(0).toUpperCase()}
               </div>
               <div className="hidden leading-tight sm:block">
-                <p className="max-w-36 truncate text-sm font-semibold text-foreground">{user.name}</p>
+                <p className="max-w-36 truncate text-sm max-lg:max-w-24 font-semibold text-foreground">{user.name}</p>
                 <p className="text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>
               </div>
               <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" aria-hidden />

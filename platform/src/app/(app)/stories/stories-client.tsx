@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Flame, Layers, Users } from 'lucide-react';
+import { ArrowUpLeft, CalendarDays, Flame, Layers, LayoutGrid, List, Users } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
-import { Card, CardBody } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/button-group';
@@ -20,7 +20,7 @@ import {
 import { useFilterOptions, EMPTY_OPTIONS } from '@/lib/hooks/use-filters';
 import { STANCE_METRIC } from '@/lib/domain/constants';
 import { api, ApiClientError, buildQuery } from '@/lib/api-client';
-import { arabicPlural, formatCompactNumber, formatDate, formatNumber, formatPercent } from '@/lib/utils';
+import { formatCompactNumber, formatDate, formatNumber, formatPercent } from '@/lib/utils';
 
 interface StoryRow {
   id: string;
@@ -66,6 +66,7 @@ export function StoriesClient() {
   const [filters, setFilters] = useState<PostFilterState>(EMPTY_FILTERS);
   const [sort, setSort] = useState<'posts' | 'engagement' | 'negative'>('posts');
 
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const optionsQuery = useFilterOptions();
   const params = { ...filtersToParams(filters), sort, pageSize: PAGE_SIZE };
 
@@ -82,10 +83,11 @@ export function StoriesClient() {
   return (
     <>
       <PageHeader
-        eyebrow="الرصد"
+        scenic
+        eyebrow="الرصد الإعلامي"
         title="الأحداث"
-        description="المنشورات المتقاربة مجموعةً في حدث واحد — خبرٌ واحد بدل خمسين بطاقة تُقرأ من جديد"
-        leading={<Layers className="h-5 w-5 text-muted-foreground" aria-hidden />}
+        description="تابع كل خبر في مكان واحد، وقارن حجم التغطية وتفاعل الجمهور."
+        leading={<Layers aria-hidden />}
       />
 
       <FilterBar
@@ -96,8 +98,10 @@ export function StoriesClient() {
         onReset={() => setFilters(EMPTY_FILTERS)}
       />
 
-      <div className="mb-4 flex justify-end no-print">
+      <div className="story-tools no-print">
+        <h2>الأحداث المرصودة</h2>
         <Segmented
+          className="story-sort"
           label="ترتيب الأحداث"
           value={sort}
           onChange={setSort}
@@ -107,6 +111,17 @@ export function StoriesClient() {
             { value: 'negative', label: 'الأكثر نقداً' },
           ]}
           size="sm"
+        />
+        <Segmented
+          className="story-layout"
+          label="طريقة عرض الأحداث"
+          value={layout}
+          onChange={setLayout}
+          size="sm"
+          options={[
+            { value: 'grid', label: <><LayoutGrid aria-hidden /><span className="sr-only">بطاقات</span></> },
+            { value: 'list', label: <><List aria-hidden /><span className="sr-only">قائمة</span></> },
+          ]}
         />
       </div>
 
@@ -135,70 +150,8 @@ export function StoriesClient() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            {stories.map((story) => {
-              const share = story.posts > 0 ? (story.negative / story.posts) * 100 : 0;
-              return (
-                <Card key={story.id} className="flex flex-col">
-                  <CardBody className="flex flex-1 flex-col gap-3">
-                    <Link
-                      href={`/stories/${story.id}`}
-                      className="text-sm leading-relaxed text-foreground hover:text-primary-text"
-                    >
-                      {story.headline.trim().slice(0, HEADLINE_CHARS) ||
-                        '(منشور بلا نصّ — صورة أو فيديو)'}
-                      {story.headline.trim().length > HEADLINE_CHARS && '…'}
-                    </Link>
-
-                    <div className="mt-auto space-y-2 border-t border-border pt-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone="primary" size="sm">
-                          <Layers className="h-3 w-3" aria-hidden />
-                          <span className="num">{formatNumber(story.posts)}</span>{' '}
-                          {arabicPlural(story.posts, {
-                            one: 'منشور',
-                            two: 'منشوران',
-                            few: 'منشورات',
-                            many: 'منشوراً',
-                          })}
-                        </Badge>
-                        <Badge tone="neutral" size="sm">
-                          <Users className="h-3 w-3" aria-hidden />
-                          <span className="num">{formatNumber(story.accounts)}</span>{' '}
-                          {arabicPlural(story.accounts, {
-                            one: 'حساب',
-                            two: 'حسابان',
-                            few: 'حسابات',
-                            many: 'حساباً',
-                          })}
-                        </Badge>
-                        <Badge tone="neutral" size="sm">
-                          <Flame className="h-3 w-3" aria-hidden />
-                          <span className="num">{formatCompactNumber(story.engagement)}</span>
-                        </Badge>
-                        {story.negative > 0 && (
-                          <Badge tone={share >= 50 ? 'danger' : 'warning'} size="sm">
-                            <span className="num">{formatPercent(share)}</span> نقد
-                          </Badge>
-                        )}
-                      </div>
-
-                      {/*
-                        المدى الزمني يقول إن كان الحدث خبر يومٍ أم قضيةً
-                        امتدّت أسبوعاً — وهو فرقٌ يغيّر كيف يُقرأ العدد.
-                      */}
-                      <p className="num text-2xs text-subtle-foreground">
-                        {story.firstPostAt && story.lastPostAt
-                          ? formatDate(story.firstPostAt) === formatDate(story.lastPostAt)
-                            ? formatDate(story.firstPostAt)
-                            : `${formatDate(story.firstPostAt)} — ${formatDate(story.lastPostAt)}`
-                          : '—'}
-                      </p>
-                    </div>
-                  </CardBody>
-                </Card>
-              );
-            })}
+          <div className="story-results" data-layout={layout}>
+            {stories.map((story) => <StoryCard key={story.id} story={story} />)}
           </div>
 
           <InfiniteSentinel
@@ -213,5 +166,49 @@ export function StoriesClient() {
 
       <p className="mt-4 text-2xs text-subtle-foreground">{STANCE_METRIC.caveat}</p>
     </>
+  );
+}
+
+function StoryCard({ story }: { story: StoryRow }) {
+  const share = story.posts > 0 ? (story.negative / story.posts) * 100 : 0;
+  const first = story.firstPostAt && formatDate(story.firstPostAt);
+  const last = story.lastPostAt && formatDate(story.lastPostAt);
+  const date = first && last && first !== last ? `${first} – ${last}` : first || last;
+  const headline = story.headline.trim();
+
+  return (
+    <article className="story-card print-avoid-break">
+      <div className="story-meta">
+        {date && (
+          <span className="story-date"><CalendarDays size={15} aria-hidden />{date}</span>
+        )}
+        {story.negative > 0 && (
+          <Badge tone={share >= 50 ? 'danger' : 'warning'} size="sm">
+            <span className="num">{formatPercent(share)}</span> نقد
+          </Badge>
+        )}
+      </div>
+      <h3>
+        <Link href={`/stories/${story.id}`} className="story-link">
+          <bdi>{headline.slice(0, HEADLINE_CHARS) || 'منشور بلا نصّ — صورة أو فيديو'}
+            {headline.length > HEADLINE_CHARS && '…'}</bdi>
+          <span className="story-open no-print" aria-hidden><ArrowUpLeft size={18} /></span>
+        </Link>
+      </h3>
+      <dl className="story-metrics">
+        <div>
+          <dt><Layers size={15} aria-hidden />المنشورات</dt>
+          <dd className="num">{formatNumber(story.posts)}</dd>
+        </div>
+        <div>
+          <dt><Users size={15} aria-hidden />الحسابات</dt>
+          <dd className="num">{formatNumber(story.accounts)}</dd>
+        </div>
+        <div>
+          <dt><Flame size={15} aria-hidden />التفاعل</dt>
+          <dd title={formatNumber(story.engagement)}>{formatCompactNumber(story.engagement)}</dd>
+        </div>
+      </dl>
+    </article>
   );
 }

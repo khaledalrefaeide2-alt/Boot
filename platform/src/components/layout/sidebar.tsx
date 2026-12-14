@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShieldCheck, X } from 'lucide-react';
+import { Radar, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { NavSection } from '@/lib/domain/navigation';
 import { navIcon } from '@/lib/domain/nav-icons';
@@ -39,8 +39,8 @@ export function SidebarContent({
         ضبطه المشغّل، وتغييره لا يمرّ بالشيفرة.
       */}
       <div className={cn("workspace-brand mx-3 mt-4 flex items-center gap-3 p-3", stagger && "pe-11")}>
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-sidebar-active text-sidebar-active-foreground shadow-elev-1">
-          <ShieldCheck className="h-6 w-6" aria-hidden />
+        <div className="brand-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-sidebar-active text-sidebar-active-foreground shadow-elev-1">
+          <Radar className="h-6 w-6" aria-hidden />
         </div>
         <div className="min-w-0 leading-tight">
           {/*
@@ -55,15 +55,6 @@ export function SidebarContent({
           </p>
         </div>
       </div>
-
-      {/*
-        المجموعات مفصولةٌ بخطٍّ خفيف لا بمسافةٍ وحدها.
-
-        المسافة تُقرأ فراغاً قد يكون عرضياً، والخطّ يُقرأ حدّاً مقصوداً:
-        «هنا ينتهي الرصد ويبدأ ما يُرصد منه». والعنوان بتركوازٍ فاتح —
-        اللون الوحيد في القائمة غيرُ العنصر النشط — فيُقرأ عنواناً لا
-        عنصراً يُنقر.
-      */}
       <nav
         id={stagger ? 'mobile-main-nav' : 'main-nav'}
         className="sidebar-scroll flex-1 overflow-y-auto px-3 pb-6"
@@ -72,7 +63,7 @@ export function SidebarContent({
         {sections.map((section, index) => (
           <div
             key={section.title}
-            className={cn('space-y-1 py-3.5', index > 0 && 'border-t border-sidebar-border')}
+            className={cn('nav-section space-y-1 py-3.5', index > 0 && 'border-t border-sidebar-border')}
           >
             <p className="px-3 pb-2 text-xs font-semibold text-sidebar-section">{section.title}</p>
             {section.items.map((item) => {
