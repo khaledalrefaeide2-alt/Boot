@@ -6,9 +6,7 @@ import { resetRequestAudience } from '@/lib/auth/rbac';
 import { rateLimitAddress } from '@/lib/auth/login-guard';
 import { rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { audit, AUDIT_ACTIONS, requestMeta } from '@/lib/audit';
-
-/** نوع الكيان في تنبيه الطلب — به يُعرف التكرار فلا يُغرق المدراء */
-const REQUEST_ENTITY = 'password_reset_request';
+import { PASSWORD_RESET_REQUEST_ENTITY } from '@/lib/notification-policy';
 
 /** طلبٌ واحد لكل مستخدم في هذه المدة يكفي لإبلاغ الإدارة */
 const DEDUPE_MINUTES = 60;
@@ -78,7 +76,7 @@ async function notifyResetRequest(email: string): Promise<void> {
   if (user && user.status !== 'DISABLED') {
     const recent = await prisma.notification.findFirst({
       where: {
-        entityType: REQUEST_ENTITY,
+        entityType: PASSWORD_RESET_REQUEST_ENTITY,
         entityId: user.id,
         createdAt: { gte: new Date(Date.now() - DEDUPE_MINUTES * 60 * 1000) },
       },
@@ -96,7 +94,7 @@ async function notifyResetRequest(email: string): Promise<void> {
             `طلب المستخدم ${user.name} (${user.email}) استعادة كلمة المرور. ` +
             'تحقّق من هويته بقناة موثوقة أولاً، ثم ولّد له رابط الاستعادة من إدارة المستخدمين.',
           link: `/admin/users?q=${encodeURIComponent(user.email)}`,
-          entityType: REQUEST_ENTITY,
+          entityType: PASSWORD_RESET_REQUEST_ENTITY,
           entityId: user.id,
         })),
       });

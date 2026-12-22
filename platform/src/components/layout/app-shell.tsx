@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, ChevronDown, LogOut, PanelRightClose, PanelRightOpen, Settings, User as UserIcon } from 'lucide-react';
 import { Sidebar, MobileSidebar } from './sidebar';
+import { PageFinder } from './page-finder';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -48,6 +49,11 @@ export function AppShell({
 }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const closeMobileNav = useCallback(() => {
+    setMobileOpen(false);
+    mobileMenuButton.current?.focus();
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -108,30 +114,39 @@ export function AppShell({
   }
 
   return (
-    <div className="relative flex min-h-dvh bg-background">
+    <div className="app-frame relative flex min-h-dvh bg-background">
+      <a
+        href="#main-content"
+        className="fixed start-4 top-3 z-[70] -translate-y-24 rounded-control bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:translate-y-0 no-print"
+      >
+        الانتقال إلى المحتوى
+      </a>
       <Sidebar sections={sections} appName={appName} open={desktopOpen} />
       <MobileSidebar
         sections={sections}
         appName={appName}
         open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
+        onClose={closeMobileNav}
       />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        {/*
-          الشريط العلوي أبيضُ معتم بحدٍّ سفلي — لا زجاج.
-
-          الزجاج يُظهر ما تحته ممرّراً، فيصير الشريط في جدولٍ طويل لوحةً
-          تتبدّل ألوانها مع كلّ صفّ. والمعتم ثابت: أدواته تُقرأ في مكانها
-          دائماً.
-
-          الترتيب كما في المرجع: في البداية (يمين) زرّ القائمة ولوحة
-          الإدارة، وفي النهاية (يسار) التنبيهات والسمة ثم بطاقة المستخدم.
-        */}
-        <header className="sticky top-0 z-30 flex h-[4.25rem] items-center gap-2 border-b border-border bg-surface px-3 sm:px-6 no-print">
+        <header className="app-toolbar sticky top-0 z-30 flex h-[4.25rem] items-center gap-2 border-b border-border bg-surface px-3 sm:px-6 no-print">
           <Button
             variant="ghost"
             size="icon"
+            ref={mobileMenuButton}
+            className="lg:hidden"
+            onClick={toggleNav}
+            aria-label="إظهار قائمة التنقّل"
+            aria-expanded={mobileOpen}
+            aria-controls={mobileOpen ? 'mobile-main-nav' : undefined}
+          >
+            <PanelRightOpen aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="max-lg:hidden"
             onClick={toggleNav}
             aria-label={desktopOpen ? 'طيّ قائمة التنقّل' : 'إظهار قائمة التنقّل'}
             aria-expanded={desktopOpen}
@@ -140,6 +155,9 @@ export function AppShell({
           >
             {desktopOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
           </Button>
+
+          <PageFinder sections={sections} />
+          <div className="min-w-0 flex-1" />
 
           {canAccessAdmin && (
             <Link
@@ -152,8 +170,6 @@ export function AppShell({
               </span>
             </Link>
           )}
-
-          <div className="flex-1" />
 
           <Link
             href="/notifications"
@@ -181,11 +197,11 @@ export function AppShell({
               aria-haspopup="menu"
               aria-label={`حساب ${user.name}`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-sm font-semibold text-foreground">
+              <div className="user-monogram flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-bold text-primary-soft-foreground">
                 {user.name.trim().charAt(0).toUpperCase()}
               </div>
               <div className="hidden leading-tight sm:block">
-                <p className="max-w-36 truncate text-sm font-semibold text-foreground">{user.name}</p>
+                <p className="max-w-36 truncate text-sm max-lg:max-w-24 font-semibold text-foreground">{user.name}</p>
                 <p className="text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>
               </div>
               <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" aria-hidden />
@@ -240,7 +256,7 @@ export function AppShell({
         </header>
 
         {/* الحشوة 16px على الجوال و24px على سطح المكتب — كما في المواصفة */}
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main id="main-content" tabIndex={-1} className="app-main min-w-0 flex-1 scroll-mt-20 px-3 py-5 outline-none sm:px-6 sm:py-7 2xl:px-8">
           <PermissionsProvider permissions={permissions}>{children}</PermissionsProvider>
         </main>
       </div>

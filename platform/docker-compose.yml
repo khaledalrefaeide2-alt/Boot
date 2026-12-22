@@ -64,6 +64,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-monitor}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-monitoring}?schema=public
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: ${SESSION_SECRET:?عرّف SESSION_SECRET في ملف .env — ولّده بـ openssl rand -base64 48}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
       APP_URL: ${APP_URL:-http://localhost:3000}
       APIFY_TOKEN: ${APIFY_TOKEN:-}
@@ -79,6 +81,7 @@ services:
       # يُمرَّر صراحةً كبقيّة الأسرار: ملف .env يُقرأ للاستبدال النصّي وحده،
       # ولا يصل إلى داخل الحاوية إلا ما يُذكر هنا.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_ASSISTANT_MODEL: ${OPENAI_ASSISTANT_MODEL:-gpt-6.1-terra}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
       OPENAI_EMBED_MODEL: ${OPENAI_EMBED_MODEL:-text-embedding-3-small}
       OPENAI_ANALYSIS_EFFORT: ${OPENAI_ANALYSIS_EFFORT:-low}

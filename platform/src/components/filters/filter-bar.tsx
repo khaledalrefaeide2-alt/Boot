@@ -136,7 +136,8 @@ export function FilterBar({
   showSearch?: boolean;
   className?: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(filters.range === 'custom');
+  const [compactOpen, setCompactOpen] = useState(() => activeFilterCount(filters) > 0);
   const [searchInput, setSearchInput] = useState(filters.q);
 
   function set<K extends keyof PostFilterState>(key: K, value: PostFilterState[K]) {
@@ -273,8 +274,8 @@ export function FilterBar({
         فيبدو الشريط مكسوراً على 1024px وسليماً على 1440. والنموّ مع حدٍّ
         أدنى (`basis`) يجعل كلّ صفٍّ ممتلئاً أيّاً كان العرض، والبحثُ أعرضها.
     */
-    <div className={cn('rounded-card border border-border bg-surface shadow-elev-1 no-print', className)}>
-      <div className="flex flex-wrap items-end gap-3 p-4 sm:p-5">
+    <div data-compact-open={compactOpen} className={cn('monitor-filters rounded-card border border-border bg-surface shadow-elev-1 no-print', className)}>
+      <div className="filter-fields flex flex-wrap items-end gap-3 p-4 sm:p-5">
         {showSearch && (
           <form
             className="flex min-w-0 grow basis-full items-end md:basis-[16rem]"
@@ -368,7 +369,13 @@ export function FilterBar({
           label="الفترة"
           icon={CalendarDays}
           value={filters.range}
-          onChange={(event) => set('range', event.target.value)}
+          onChange={(event) => {
+            if (event.target.value === 'custom') {
+              setExpanded(true);
+              setCompactOpen(true);
+            }
+            set('range', event.target.value);
+          }}
         >
           {DATE_RANGES.map((range) => (
             <option key={range.value} value={range.value}>
@@ -377,6 +384,18 @@ export function FilterBar({
           ))}
           <option value="all">كل الفترات</option>
         </Select>
+
+        <Button
+          type="button"
+          className="filter-disclosure"
+          variant={compactOpen ? 'tonal' : 'outline'}
+          aria-expanded={compactOpen}
+          onClick={() => setCompactOpen((value) => !value)}
+        >
+          <Filter aria-hidden />
+          {compactOpen ? 'طيّ الفلاتر' : 'الفلاتر'}
+          {!compactOpen && count > 0 && <Badge tone="primary" size="sm">{count}</Badge>}
+        </Button>
 
         {/*
           المجموعة قبل المنصة في الترتيب: الموظف يبدأ من «أيّ مجموعة أرصد»
@@ -558,7 +577,7 @@ export function FilterBar({
       )}
 
       {expanded && (
-        <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+        <div className="advanced-fields grid gap-4 border-t border-border p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
           {filters.range === 'custom' && (
             <>
               <Input

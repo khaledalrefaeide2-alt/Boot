@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { api, ApiClientError, readCsrfToken } from '@/lib/api-client';
 import { ChatHistory, type ConversationSummary } from './ChatHistory';
+import { ASSISTANT_IMAGE_TYPES, MAX_ASSISTANT_IMAGE_BYTES } from '@/lib/assistant/image-limits';
 import { ChatInput } from './ChatInput';
 import { MessageBubble, type DisplayMessage } from './MessageBubble';
 import { SuggestedQuestions } from './SuggestedQuestions';
@@ -32,6 +33,7 @@ export function ChatWindow({ configured }: { configured: boolean }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [input, setInput] = useState('');
+  const [image, setImage] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [windowDays, setWindowDays] = useState('7');
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export function ChatWindow({ configured }: { configured: boolean }) {
   }, [messages]);
 
   async function openConversation(id: string) {
+    setImage(null);
     setActiveId(id);
     setMessages([]);
     try {
@@ -88,6 +91,7 @@ export function ChatWindow({ configured }: { configured: boolean }) {
     setActiveId(null);
     setMessages([]);
     setInput('');
+    setImage(null);
   }
 
   async function removeConversation(id: string) {
@@ -110,7 +114,7 @@ export function ChatWindow({ configured }: { configured: boolean }) {
    * مقطعاً. فالطلب يُبنى هنا، ويحمل رمز الحماية نفسه الذي يحمله العميل —
    * من الدالة نفسها لا من نسخة ثانية تنحرف عنها.
    */
-  async function send(question: string) {
+  async function send(question: string, attachment?: File | null) {
     const text = question.trim();
     if (!text || busy) return;
 
@@ -125,16 +129,24 @@ export function ChatWindow({ configured }: { configured: boolean }) {
       { id: draftId, role: 'ASSISTANT', content: '', pending: true },
     ]);
     setInput('');
+    setImage(null);
     setBusy(true);
 
     let conversationId = activeId;
 
     try {
+      const imageUrl = attachment ? await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('تعذّرت قراءة الصورة'));
+        reader.onerror = () => reject(new Error('تعذّرت قراءة الصورة'));
+        reader.readAsDataURL(attachment);
+      }) : undefined;
       const response = await fetch('/api/assistant/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-csrf-token': readCsrfToken() },
         body: JSON.stringify({
           message: text,
+          imageUrl,
           conversationId: activeId ?? undefined,
           windowDays: Number(windowDays),
           stream: true,
@@ -280,7 +292,15 @@ export function ChatWindow({ configured }: { configured: boolean }) {
         <ChatInput
           value={input}
           onChange={setInput}
-          onSubmit={() => void send(input)}
+          imageName={image?.name}
+          onImage={(file) => {
+            if (file && (!ASSISTANT_IMAGE_TYPES.includes(file.type) || file.size > MAX_ASSISTANT_IMAGE_BYTES)) {
+              toast.error('اختر صورة PNG أو JPEG أو WebP لا تتجاوز 2 ميغابايت');
+              return;
+            }
+            setImage(file);
+          }}
+          onSubmit={() => void send(input, image)}
           onStop={() => abortRef.current?.abort()}
           busy={busy}
           disabled={!configured}

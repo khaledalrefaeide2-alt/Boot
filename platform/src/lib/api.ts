@@ -98,13 +98,16 @@ async function requireOwnPages(): Promise<void> {
  *   (`allowPendingPasswordChange`). والصفحات تُحوَّل في `getSession`.
  */
 export async function requireAuth(
-  options: { allowPendingPasswordChange?: boolean } = {},
+  options: { allowPendingPasswordChange?: boolean; allowPendingMfa?: boolean } = {},
 ): Promise<SessionUser> {
   await requireOwnPages();
   const user = await getSession();
   if (!user) throw errors.unauthorized();
   if (user.mustChangePassword && !options.allowPendingPasswordChange) {
     throw errors.passwordChangeRequired();
+  }
+  if (user.mfaSetupRequired && !options.allowPendingMfa) {
+    throw new ApiError(403, 'فعّل المصادقة الثنائية من الملف الشخصي قبل المتابعة', { code: 'MFA_SETUP_REQUIRED' });
   }
   return user;
 }

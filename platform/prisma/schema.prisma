@@ -176,6 +176,12 @@ model User {
   lockedUntil        DateTime?
   mustChangePassword Boolean   @default(false)
 
+  mfaSecret         String?
+  mfaPendingSecret  String?
+  mfaPendingUntil   DateTime?
+  mfaLastStep       Int?
+  mfaRecoveryHashes String[] @default([])
+
   approvedAt   DateTime?
   approvedById String?
   disabledAt   DateTime?
@@ -225,6 +231,7 @@ model Session {
   userId     String
   tokenHash  String    @unique
   csrfSecret String
+  mfaVerifiedFor String?
   expiresAt  DateTime
   lastSeenAt DateTime  @default(now())
   ipAddress  String?

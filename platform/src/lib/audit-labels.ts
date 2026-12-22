@@ -4,6 +4,7 @@
  * تُستخدم في مكوّنات العميل أيضاً.
  */
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'auth.mfa_configured': 'إعداد المصادقة الثنائية',
   'auth.login.success': 'تسجيل دخول ناجح',
   'auth.login.failed': 'محاولة دخول فاشلة',
   'auth.login.blocked': 'حجب محاولة دخول',

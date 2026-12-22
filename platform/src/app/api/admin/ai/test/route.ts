@@ -27,6 +27,7 @@ export async function POST() {
     return jsonOk({
       success: true,
       chatModel: result.chatModel,
+      assistantModel: result.assistantModel,
       embedModel: result.embedModel,
       analysisEffort: result.analysisEffort,
       assistantEffort: result.assistantEffort,

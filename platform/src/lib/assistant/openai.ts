@@ -54,8 +54,8 @@ function client(): OpenAI {
 }
 
 /** مهلة طلبٍ واحد من طلبات المساعد — تطول لنموذج الاستدلال بحسب عمقه */
-function assistantTimeout(config: AssistantConfig, effort: ReasoningEffort = config.assistantEffort) {
-  return { timeout: requestTimeoutMs(config.chatModel, effort, ASSISTANT_LIMITS.requestTimeoutMs) };
+function assistantTimeout(config: AssistantConfig, effort: ReasoningEffort = config.assistantEffort, model = config.assistantModel) {
+  return { timeout: requestTimeoutMs(model, effort, ASSISTANT_LIMITS.requestTimeoutMs) };
 }
 
 /**
@@ -101,7 +101,7 @@ export function toAssistantError(error: unknown): AssistantError {
     if (status === 404) {
       return new AssistantError(
         'model_not_found',
-        'النموذج المحدد غير متاح في حسابك، أو أن اسمه غير صحيح. راجع OPENAI_CHAT_MODEL في ملف البيئة.',
+        'النموذج المحدد غير متاح في حسابك، أو أن اسمه غير صحيح. راجع OPENAI_ASSISTANT_MODEL أو OPENAI_CHAT_MODEL في ملف البيئة.',
         502,
       );
     }
@@ -161,10 +161,7 @@ export function toAssistantError(error: unknown): AssistantError {
  * والرسائل تُترجَم لا تُمرَّر كما هي: `system` تصير `instructions`،
  * والباقي `input`. وهو اختلافٌ في الشكل لا في المعنى.
  */
-function splitMessages(messages: ChatMessage[]): {
-  instructions: string;
-  input: { role: 'user' | 'assistant'; content: string }[];
-} {
+function splitMessages(messages: ChatMessage[], imageUrl?: string) {
   const instructions = messages
     .filter((m) => m.role === 'system')
     .map((m) => m.content)
@@ -172,7 +169,18 @@ function splitMessages(messages: ChatMessage[]): {
 
   const input = messages
     .filter((m): m is ChatMessage & { role: 'user' | 'assistant' } => m.role !== 'system')
-    .map((m) => ({ role: m.role, content: m.content }));
+    .map((m, index, all) => {
+      if (imageUrl && m.role === 'user' && index === all.length - 1) {
+        return {
+          role: 'user' as const,
+          content: [
+            { type: 'input_text' as const, text: m.content },
+            { type: 'input_image' as const, image_url: imageUrl, detail: 'auto' as const },
+          ],
+        };
+      }
+      return { role: m.role, content: m.content };
+    });
 
   return { instructions, input };
 }
@@ -210,19 +218,21 @@ function responseText(response: unknown): string {
 /** استدعاء مع بحث في الويب — يُعيد النصّ كاملاً */
 export async function generateWithWebSearch(
   messages: ChatMessage[],
+  options: { imageUrl?: string; webSearch?: boolean } = {},
 ): Promise<{ content: string; model: string; promptTokens?: number; completionTokens?: number }> {
   const config = getAssistantConfig();
-  const { instructions, input } = splitMessages(messages);
+  const { instructions, input } = splitMessages(messages, options.imageUrl);
 
   try {
     const response = await client().responses.create(
       {
-        model: config.chatModel,
+        model: config.assistantModel,
         instructions,
         input,
-        tools: [WEB_SEARCH_TOOL],
+        ...(options.imageUrl ? { store: false } : {}),
+        ...(options.webSearch === false ? {} : { tools: [WEB_SEARCH_TOOL] }),
         ...responsesParams({
-          model: config.chatModel,
+          model: config.assistantModel,
           effort: config.assistantEffort,
           temperature: 0.2,
           maxOutputTokens: 1800,
@@ -255,19 +265,21 @@ export async function generateWithWebSearch(
  */
 export async function* streamWithWebSearch(
   messages: ChatMessage[],
+  options: { imageUrl?: string; webSearch?: boolean } = {},
 ): AsyncGenerator<{ kind: 'delta'; text: string } | { kind: 'searching' }, void, undefined> {
   const config = getAssistantConfig();
-  const { instructions, input } = splitMessages(messages);
+  const { instructions, input } = splitMessages(messages, options.imageUrl);
 
   try {
     const stream = await client().responses.create(
       {
-        model: config.chatModel,
+        model: config.assistantModel,
         instructions,
         input,
-        tools: [WEB_SEARCH_TOOL],
+        ...(options.imageUrl ? { store: false } : {}),
+        ...(options.webSearch === false ? {} : { tools: [WEB_SEARCH_TOOL] }),
         ...responsesParams({
-          model: config.chatModel,
+          model: config.assistantModel,
           effort: config.assistantEffort,
           temperature: 0.2,
           maxOutputTokens: 1800,
@@ -341,12 +353,12 @@ export async function* runAssistantAgent(
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       const stream = await client().responses.create(
         {
-          model: config.chatModel,
+          model: config.assistantModel,
           instructions,
           input: conversation as never,
           tools: tools as never,
           ...responsesParams({
-            model: config.chatModel,
+            model: config.assistantModel,
             effort: config.assistantEffort,
             temperature: 0.2,
             maxOutputTokens: 2400,
@@ -427,6 +439,7 @@ interface GenerateOptions {
    * حيث التفكير الطويل تأخيرٌ بلا مقابل.
    */
   effort?: ReasoningEffort;
+  useAnalysisModel?: boolean;
 }
 
 /** استدعاء المحادثة — يُعيد النصّ كاملاً */
@@ -436,19 +449,20 @@ export async function generateAssistantResponse(
 ): Promise<{ content: string; model: string; promptTokens?: number; completionTokens?: number }> {
   const config = getAssistantConfig();
   const effort = options.effort ?? config.assistantEffort;
+  const model = options.useAnalysisModel ? config.chatModel : config.assistantModel;
   try {
     const completion = await client().chat.completions.create(
       {
-        model: config.chatModel,
+        model,
         messages,
         ...chatCompletionParams({
-          model: config.chatModel,
+          model,
           effort,
           temperature: 0.2,
           maxOutputTokens: 1400,
         }),
       },
-      assistantTimeout(config, effort),
+      assistantTimeout(config, effort, model),
     );
 
     const content = completion.choices[0]?.message?.content?.trim();
@@ -475,10 +489,10 @@ export async function* streamAssistantResponse(
   try {
     const stream = await client().chat.completions.create(
       {
-        model: config.chatModel,
+        model: config.assistantModel,
         messages,
         ...chatCompletionParams({
-          model: config.chatModel,
+          model: config.assistantModel,
           effort: config.assistantEffort,
           temperature: 0.2,
           maxOutputTokens: 1400,
@@ -549,6 +563,7 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
  */
 export async function pingOpenAI(): Promise<{
   chatModel: string;
+  assistantModel: string;
   embedModel: string;
   analysisEffort: ReasoningEffort;
   assistantEffort: ReasoningEffort;
@@ -565,14 +580,14 @@ export async function pingOpenAI(): Promise<{
           maxOutputTokens: 16,
         }),
       },
-      assistantTimeout(config, config.analysisEffort),
+      assistantTimeout(config, config.analysisEffort, config.chatModel),
     );
     await client().responses.create(
       {
-        model: config.chatModel,
+        model: config.assistantModel,
         input: 'رد بكلمة: جاهز',
         ...responsesParams({
-          model: config.chatModel,
+          model: config.assistantModel,
           effort: config.assistantEffort,
           // الحدّ الأدنى الذي تقبله Responses
           maxOutputTokens: 16,
@@ -583,6 +598,7 @@ export async function pingOpenAI(): Promise<{
     await client().embeddings.create({ model: config.embedModel, input: 'اختبار' });
     return {
       chatModel: config.chatModel,
+      assistantModel: config.assistantModel,
       embedModel: config.embedModel,
       analysisEffort: config.analysisEffort,
       assistantEffort: config.assistantEffort,

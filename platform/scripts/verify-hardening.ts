@@ -90,7 +90,7 @@ async function main() {
   check('والتنبيه موجّه بقاعدة الرتب', /resetRequestAudience\(user\.role\)/.test(forgot));
   check(
     'والطلب المكرّر لا يُغرق المدراء بالتنبيهات',
-    /entityType: REQUEST_ENTITY/.test(forgot) && /DEDUPE_MINUTES/.test(forgot),
+    /entityType: PASSWORD_RESET_REQUEST_ENTITY/.test(forgot) && /DEDUPE_MINUTES/.test(forgot),
   );
   const migrationDir = 'prisma/migrations/20261103090000_scrub_reset_tokens/migration.sql';
   const migration = existsSync(join(root, migrationDir)) ? read(migrationDir) : '';
@@ -636,6 +636,18 @@ async function main() {
     rateLimitAddress('2a02:4780:1:2:aaaa::1'),
   );
   check('و«نسيت كلمة المرور» يعمل بعد الردّ — فلا زمنَ يدلّ', /after\(\(\) =>/.test(readCode('src/app/api/auth/forgot-password/route.ts')));
+
+  const mfaRoute = readCode('src/app/api/profile/mfa/route.ts');
+  check(
+    'وإعداد التحقّق بخطوتين يخمّن كلمة المرور بحدّ تغييرها نفسه',
+    /`password-change:\$\{actor\.id\}`/.test(mfaRoute) &&
+      mfaRoute.indexOf('passwordKey,') < mfaRoute.indexOf('verifyPassword(input.password'),
+  );
+  check(
+    'والدخول لا يُنشئ جلسةً قبل العامل الثاني',
+    loginNow.indexOf('consumeMfaProof(user, secondFactor') > 0 &&
+      loginNow.indexOf('consumeMfaProof(user, secondFactor') < loginNow.indexOf('await createSession('),
+  );
 
   // ٦) الجسم والمصدر
   const { parseBody, ApiError } = await import('../src/lib/api');

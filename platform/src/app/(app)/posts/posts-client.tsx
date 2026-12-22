@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { FilterBar, EMPTY_FILTERS, filtersToParams, type PostFilterState } from '@/components/filters/filter-bar';
 import { useFilterOptions, EMPTY_OPTIONS } from '@/lib/hooks/use-filters';
+import cinema from '@/components/posts/post-cinema.module.css';
 import { PostCard, PostRow, PostTableHead } from '@/components/posts/post-card';
 import { Table, TBody, TableWrapper } from '@/components/ui/table';
 import { api, ApiClientError, buildQuery } from '@/lib/api-client';
@@ -114,6 +115,8 @@ export function PostsClient({
   return (
     <>
       <PageHeader
+        scenic
+        eyebrow="الرصد الإعلامي"
         title="المنشورات"
         description={
           query.data
@@ -212,25 +215,13 @@ export function PostsClient({
         </Card>
       ) : view === 'cards' ? (
         <>
-          {/*
-            خمس بطاقات في السطر على الأعرض، وتتدرّج نزولاً:
-            2xl خمس · xl أربع · lg ثلاث · sm اثنتان · الجوال واحدة.
-
-            وخمسٌ تبدأ من 1536 بكسل لا من 1280. والسبب قياسٌ لا ذوق:
-            البطاقة تحمل ترويسة فيها صورة الحساب واسمه وزرّ الحذف في سطر
-            واحد. وخمسة أعمدة على شاشة 1280 تترك لكلٍّ نحو 190 بكسل —
-            تكفي الصورة والزرّ ولا تبقي للاسم إلا حرفين وثلاث نقاط.
-            وعلى 1536 فأكثر يصير نصيب البطاقة 280 بكسل فما فوق، وهو
-            يتّسع للاسم كاملاً.
-
-            والفجوة 16px لا 10px: البطاقة عالية الارتفاع واضحة الحافّة،
-            والفجوة الضيّقة بين جسمين كبيرين تجعلهما يبدوان ملتصقين.
-          */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          {/* اعتمد عرض المساحة المتاحة بعد طي القائمة أو فتحها. */}
+          <div className={cinema.postGrid}>
             {posts.map((post) => (
               <PostCard
                 key={post.id}
                 post={post}
+                variant="cinematic"
                 canReview={canReview}
                 query={filters.q}
                 onDelete={canDelete ? setDeleteTarget : undefined}

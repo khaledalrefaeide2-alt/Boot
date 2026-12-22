@@ -84,16 +84,16 @@ const STYLE = `
    *   خطأٍ من هويّةٍ أخرى، ولكانت نسخةً تُنسى بلا من يذكّر بها.
    */
   :root {
-    --bg: #f5f7fa;            /* --background */
+    --bg: #f5f6f1;            /* --background */
     --surface: #ffffff;       /* --surface */
-    --text: #17263c;          /* --foreground */
-    --muted: #56667d;         /* --muted-foreground */
-    --line: #e2e8f0;          /* --border */
-    --btn-line: #7f8a9b;      /* --border-input */
+    --text: #18342f;          /* --foreground */
+    --muted: #50645d;         /* --muted-foreground */
+    --line: #dbe4dd;          /* --border */
+    --btn-line: #788a81;      /* --border-input */
     --danger: #c0262d;        /* --danger */
     --danger-soft: #fdeced;   /* --danger-soft */
-    --primary: #087f8c;       /* --brand-700 */
-    --primary-hover: #066a75; /* --brand-800 */
+    --primary: #096049;       /* --brand-700 */
+    --primary-hover: #084f3e; /* --brand-800 */
     --primary-text: #ffffff;  /* --primary-foreground */
   }
   @media (prefers-color-scheme: dark) {
@@ -102,17 +102,17 @@ const STYLE = `
      * نُسخ تركواز الفاتحة إلى هنا لظهر زرٌّ داكنٌ على أرضيةٍ داكنة.
      */
     :root {
-      --bg: #0b1320;            /* --background */
-      --surface: #121c2b;       /* --surface */
-      --text: #e6edf5;          /* --foreground */
-      --muted: #9aa9bc;         /* --muted-foreground */
-      --line: #26344a;          /* --border */
-      --btn-line: #66788f;      /* --border-input */
+      --bg: #091c19;            /* --background */
+      --surface: #102a25;       /* --surface */
+      --text: #e7f1eb;          /* --foreground */
+      --muted: #adc6bc;         /* --muted-foreground */
+      --line: #25483e;          /* --border */
+      --btn-line: #739487;      /* --border-input */
       --danger: #f87171;        /* --danger */
       --danger-soft: #2c1616;   /* --danger-soft */
-      --primary: #45c2cd;       /* --brand-700 */
-      --primary-hover: #6ad0d9; /* --brand-800 */
-      --primary-text: #04191c;  /* --primary-foreground */
+      --primary: #72d6b7;       /* --brand-700 */
+      --primary-hover: #96e3ca; /* --brand-800 */
+      --primary-text: #06281f;  /* --primary-foreground */
     }
   }
   * { box-sizing: border-box; }

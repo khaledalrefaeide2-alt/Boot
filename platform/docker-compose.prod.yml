@@ -62,6 +62,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-monitor}:${POSTGRES_PASSWORD:?عرّف POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-monitoring}?schema=public
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: ${SESSION_SECRET:?عرّف SESSION_SECRET — ولّده بـ openssl rand -base64 48}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
       APP_URL: https://${APP_DOMAIN}
       APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:-}
@@ -79,6 +81,7 @@ services:
       # وحده، ولا يصل إلى داخل الحاوية إلا ما يُذكر هنا. وغياب هذا السطر
       # كان يجعل المفتاح موجوداً في .env وغائباً عن التطبيق تماماً.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_ASSISTANT_MODEL: ${OPENAI_ASSISTANT_MODEL:-gpt-6.1-terra}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
       OPENAI_EMBED_MODEL: ${OPENAI_EMBED_MODEL:-text-embedding-3-small}
       OPENAI_ANALYSIS_EFFORT: ${OPENAI_ANALYSIS_EFFORT:-low}
@@ -135,6 +138,7 @@ services:
       # وحده، ولا يصل إلى داخل الحاوية إلا ما يُذكر هنا. وغياب هذا السطر
       # كان يجعل المفتاح موجوداً في .env وغائباً عن التطبيق تماماً.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_ASSISTANT_MODEL: ${OPENAI_ASSISTANT_MODEL:-gpt-6.1-terra}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
       OPENAI_EMBED_MODEL: ${OPENAI_EMBED_MODEL:-text-embedding-3-small}
       OPENAI_ANALYSIS_EFFORT: ${OPENAI_ANALYSIS_EFFORT:-low}

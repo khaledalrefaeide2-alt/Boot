@@ -188,14 +188,32 @@ check('لا فطيرة ولا حلقة', !/PieChart|<Pie\b/.test(charts + client
 check('القديم يتبع الجديد: لا قائمة منشورات نصّية في الغرفة', !/أعلى المنشورات تفاعلاً/.test(client));
 
 const css = read('src/app/globals.css');
-check(
-  'ألوان السلاسل الثلاث المُعايَرة (فاتح)',
-  css.includes('--chart-1: #008e95;') && css.includes('--chart-2: #d05418;') && css.includes('--chart-3: #295fd4;'),
-);
-check(
-  'وفي الداكن',
-  css.includes('--chart-1: #00a0a6;') && css.includes('--chart-2: #db640e;') && css.includes('--chart-3: #4385e4;'),
-);
+/*
+ * تُقاس الألوان ولا تُحفظ: السمة تتبدّل، والشرط أن تُرى السلسلة على سطحها
+ * (٣:١ للرسوم في WCAG 1.4.11) وألّا يتطابق لونان.
+ */
+const luminance = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+    const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const tokenPair = (name: string) => [...css.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6});`, 'gi'))].map((m) => m[1]!);
+for (const [theme, at] of [['فاتح', 0], ['داكن', 1]] as const) {
+  const surface = tokenPair('surface')[at];
+  const series = [1, 2, 3].map((n) => tokenPair(`chart-${n}`)[at]);
+  const ratios = series.map((hex) => {
+    if (!hex || !surface) return 0;
+    const [hi = 0, lo = 0] = [luminance(hex), luminance(surface)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  });
+  check(
+    `ألوان السلاسل الثلاث تُرى على سطحها ولا تتطابق (${theme})`,
+    ratios.every((r) => r >= 3) && new Set(series).size === 3,
+    ratios.map((r) => r.toFixed(1)).join(' · '),
+  );
+}
 check(
   'تدرّجا الحرارة والخطورة معرّفان في السمتين',
   [1, 2, 3, 4, 5].every((n) => (css.match(new RegExp(`--heat-${n}:`, 'g')) ?? []).length === 2 && (css.match(new RegExp(`--sev-${n}:`, 'g')) ?? []).length === 2),

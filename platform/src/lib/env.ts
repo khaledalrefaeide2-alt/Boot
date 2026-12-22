@@ -12,6 +12,8 @@ const envSchema = z.object({
   SESSION_SECRET: z
     .string()
     .min(32, 'SESSION_SECRET يجب ألا يقل عن 32 محرفاً'),
+  MFA_ENCRYPTION_KEY: z.union([z.literal(''), z.string().regex(/^[a-fA-F0-9]{64}$/)]).default(''),
+  REQUIRE_ADMIN_MFA: z.enum(['false', 'true']).default('false').transform((value) => value === 'true'),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().max(90).default(7),
   APP_URL: z.string().min(1).default('http://localhost:3000'),
   /**
@@ -57,6 +59,9 @@ const envSchema = z.object({
    */
 
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+}).refine((value) => !value.REQUIRE_ADMIN_MFA || Boolean(value.MFA_ENCRYPTION_KEY), {
+  path: ['MFA_ENCRYPTION_KEY'],
+  message: 'مفتاح المصادقة مطلوب قبل فرضها على المديرين',
 });
 
 const parsed = envSchema.safeParse(process.env);

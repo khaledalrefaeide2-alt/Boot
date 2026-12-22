@@ -285,6 +285,7 @@ async function main() {
   process.env.NO_PROXY = [process.env.NO_PROXY, '127.0.0.1'].filter(Boolean).join(',');
   process.env.no_proxy = process.env.NO_PROXY;
   delete process.env.OPENAI_CHAT_MODEL;
+  delete process.env.OPENAI_ASSISTANT_MODEL;
   delete process.env.OPENAI_ANALYSIS_EFFORT;
   delete process.env.OPENAI_ASSISTANT_EFFORT;
 
@@ -479,6 +480,7 @@ async function main() {
 
   // — النموذج الجديد، بعمقٍ مختلف لكلّ مهمّة ليُعرف مصدر كلّ قيمة —
   process.env.OPENAI_CHAT_MODEL = 'gpt-6.1-sol';
+  process.env.OPENAI_ASSISTANT_MODEL = 'gpt-6.1-sol';
   process.env.OPENAI_ANALYSIS_EFFORT = 'high';
   process.env.OPENAI_ASSISTANT_EFFORT = 'medium';
   const sol = await exercise('Sol');
@@ -534,6 +536,7 @@ async function main() {
 
   // — النموذج القديم: ما كان يُرسَل حرفاً بحرف —
   process.env.OPENAI_CHAT_MODEL = 'gpt-4o-mini';
+  process.env.OPENAI_ASSISTANT_MODEL = 'gpt-4o-mini';
   const old = await exercise('القديم');
   const oldChats = old.filter((r) => r.path.endsWith('/chat/completions'));
   const oldResponses = old.filter((r) => r.path.endsWith('/responses'));
@@ -557,6 +560,43 @@ async function main() {
       .filter((r) => r.body.input !== 'رد بكلمة: جاهز')
       .every((r) => r.body.temperature === 0.2 && [1800, 2400].includes(Number(r.body.max_output_tokens))),
   );
+
+  // Terra is the assistant default; background analysis and indexing keep their models.
+  delete process.env.OPENAI_ASSISTANT_MODEL;
+  check('Terra: النموذج الافتراضي للمساعد فقط',
+    getAssistantConfig().assistantModel === 'gpt-6.1-terra' &&
+    getAssistantConfig().chatModel === 'gpt-4o-mini');
+  const terra = await exercise('Terra');
+  const terraResponses = terra.filter((r) => r.path.endsWith('/responses'));
+  check('Terra: كل طلبات Responses تستخدم النموذج المحدد للمساعد',
+    terraResponses.length >= 4 && terraResponses.every((r) => r.body.model === 'gpt-6.1-terra'));
+  check('Terra: المحادثة النصية العادية تستخدم Terra',
+    terra.some((r) => r.path.endsWith('/chat/completions') && r.body.model === 'gpt-6.1-terra'));
+  check('Terra: التصنيف لا يتغير',
+    terra.some((r) => r.body.prompt_cache_key === 'post-analysis') &&
+    terra.filter((r) => r.body.prompt_cache_key === 'post-analysis').every((r) => r.body.model === 'gpt-4o-mini'));
+  check('Terra: البحث الخارجي يستدعى عبر Responses عندما يكون مفعلاً',
+    terraResponses.some((r) => (r.body.tools as { type?: string }[] | undefined)?.some((tool) => tool.type === 'web_search')));
+
+  const { isAssistantImageDataUrl } = await import('../src/lib/validation/assistant');
+  const imageUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jSmsAAAAASUVORK5CYII=';
+  check('رفض الروابط الخارجية والصور المزوّرة',
+    isAssistantImageDataUrl(imageUrl) &&
+    !isAssistantImageDataUrl('https://example.com/image.png') &&
+    !isAssistantImageDataUrl('data:image/png;base64,YWJjZA=='));
+  recorded.length = 0;
+  const imageAnswer = await assistant.generateWithWebSearch(messages, { imageUrl, webSearch: false });
+  let imageStream = '';
+  for await (const event of assistant.streamWithWebSearch(messages, { imageUrl, webSearch: false })) {
+    if (event.kind === 'delta') imageStream += event.text;
+  }
+  check('Terra: الصورة تعمل في الرد العادي والمتدفق',
+    imageAnswer.content === 'جاهز' && imageStream === 'جاهز' && recorded.length === 2);
+  check('Terra: الصورة لا تشغّل أدوات، وتُرسل ضمن الطلب الحالي فقط',
+    recorded.length === 2 && recorded.every((r) =>
+      r.path.endsWith('/responses') && r.body.model === 'gpt-6.1-terra' &&
+      r.body.store === false && !('tools' in r.body) &&
+      JSON.stringify(r.body.input).includes(imageUrl)));
 
   // ══════════════ الأخطاء تُسمّى ولا تُسرَّب ══════════════
 
@@ -680,7 +720,7 @@ async function main() {
   );
   check(
     'التوسيع يطلب أدنى عمق',
-    /generateAssistantResponse\([\s\S]*?\{\s*effort:\s*'low'\s*\}/.test(stripComments(read('src/lib/search/expand.ts'))),
+    /generateAssistantResponse\([\s\S]*?\{\s*effort:\s*'low',\s*useAnalysisModel:\s*true\s*\}/.test(stripComments(read('src/lib/search/expand.ts'))),
   );
   const run = stripComments(read('src/lib/analysis/run.ts'));
   check('جولة التحليل تنبض بالوقت لا بالعدد وحده', /Date\.now\(\)\s*-\s*lastFlushAt\s*>=\s*FLUSH_INTERVAL_MS/.test(run));

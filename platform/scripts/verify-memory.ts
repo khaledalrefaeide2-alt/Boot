@@ -118,7 +118,7 @@ const promptSource = read('src/lib/assistant/prompts.ts');
  */
 check(
   'التعليمات تُحقن بعد قواعد النظام',
-  /\$\{SYSTEM_PROMPT\}[^`]*\$\{memoryBlock\}/.test(chatRoute),
+  /\[SYSTEM_PROMPT,[^\]]*\bmemoryBlock\]/.test(chatRoute),
   'المتقدّم يُرجَّح عند التعارض',
 );
 check(

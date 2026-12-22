@@ -3,6 +3,7 @@ import { emailSchema, passwordSchema, requiredString } from './common';
 
 export const loginSchema = z.object({
   email: emailSchema,
+  secondFactor: z.string().trim().max(32).optional(),
   password: z.string({ message: 'كلمة المرور مطلوبة' }).min(1, 'كلمة المرور مطلوبة').max(128),
 });
 

@@ -30,6 +30,7 @@ nano .env.production
 
 ```env
 OPENAI_API_KEY=sk-...
+OPENAI_ASSISTANT_MODEL=gpt-6.1-terra
 OPENAI_CHAT_MODEL=gpt-4o-mini
 OPENAI_EMBED_MODEL=text-embedding-3-small
 OPENAI_ANALYSIS_EFFORT=low
@@ -62,7 +63,8 @@ OPENAI_ASSISTANT_EFFORT=low
 | المتغيّر | إلزامي | الافتراضي | ملاحظات |
 |---|---|---|---|
 | `OPENAI_API_KEY` | نعم | — | خادميّ بحت |
-| `OPENAI_CHAT_MODEL` | لا | `gpt-4o-mini` | الأخفّ كلفةً. يُغيَّر بلا تعديل شيفرة — ونماذج الاستدلال (`gpt-6.1-sol`) تعمل أيضاً بأضعاف الكلفة |
+| `OPENAI_ASSISTANT_MODEL` | لا | `gpt-6.1-terra` | نموذج محادثة المساعد وأدواته، مستقل عن التصنيف |
+| `OPENAI_CHAT_MODEL` | لا | `gpt-4o-mini` | نموذج تصنيف المنشورات وتوسعة البحث |
 | `OPENAI_EMBED_MODEL` | لا | `text-embedding-3-small` | تغييره يستلزم إعادة فهرسة |
 | `OPENAI_ANALYSIS_EFFORT` | لا | `low` | عمق التفكير في تصنيف المنشورات: `low` · `medium` · `high` · `xhigh` · `max` |
 | `OPENAI_ASSISTANT_EFFORT` | لا | `low` | عمق التفكير في إجابات المساعد — بالقيم نفسها |
@@ -86,6 +88,13 @@ OPENAI_ASSISTANT_EFFORT=low
 منشوراً يُصنَّف في الساعة.
 
 ---
+
+## تحليل صورة في المحادثة
+
+أرفق صورة PNG أو JPEG أو WebP بحجم لا يتجاوز 2 ميغابايت واكتب سؤالك.
+تُرسل الصورة إلى OpenAI في هذا الطلب فقط، ولا تُحفظ في سجل المنصة. طلب الصورة
+لا يشغّل البحث الخارجي ولا أدوات الوكيل؛ تبقى هذه الأدوات متاحةً للأسئلة
+النصية وفق الإعدادات الحالية. لا يغيّر اختيار النموذج صلاحيات المستخدم.
 
 ## 4. التشغيل
 
@@ -137,6 +146,7 @@ curl -X POST https://<النطاق>/api/admin/ai/test \
 {
   "success": true,
   "chatModel": "gpt-4o-mini",
+  "assistantModel": "gpt-6.1-terra",
   "embedModel": "text-embedding-3-small",
   "analysisEffort": "low",
   "assistantEffort": "low",

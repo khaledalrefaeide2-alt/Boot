@@ -282,7 +282,7 @@ export function splitUnit(display: string): { amount: string; unit: string | nul
  *   والرقاقةُ الملوّنة تكفي لتسريع التعرّف.
  */
 const TILE_SHELL =
-  '@container group relative flex h-full flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5 shadow-elev-1 print-avoid-break';
+  'metric-tile @container group relative flex h-full flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5 shadow-elev-1 print-avoid-break';
 
 /**
  * بطاقة إحصاء — رقمٌ واحد مع سياقه.

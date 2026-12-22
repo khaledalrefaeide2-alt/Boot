@@ -10,6 +10,8 @@ export function ChatInput({
   onChange,
   onSubmit,
   onStop,
+  imageName,
+  onImage,
   busy,
   disabled,
 }: {
@@ -17,6 +19,8 @@ export function ChatInput({
   onChange: (value: string) => void;
   onSubmit: () => void;
   onStop: () => void;
+  imageName?: string;
+  onImage: (file: File | null) => void;
   busy: boolean;
   disabled?: boolean;
 }) {
@@ -59,6 +63,25 @@ export function ChatInput({
         className="max-h-50 min-h-control flex-1 resize-none rounded-control border border-border-input bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-subtle-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:shadow-[0_0_0_1px_var(--primary),0_0_0_4px_var(--primary-soft)] disabled:opacity-50"
       />
 
+      <label className="rounded-control border border-border px-3 py-2 text-sm">
+        إرفاق صورة
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          disabled={busy || disabled}
+          className="block w-32 text-xs"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            if (file) onImage(file);
+            event.currentTarget.value = '';
+          }}
+        />
+      </label>
+      {imageName && (
+        <button type="button" disabled={busy} onClick={() => onImage(null)} className="max-w-40 truncate text-xs" title={imageName}>
+          إزالة الصورة: {imageName}
+        </button>
+      )}
       {busy ? (
         <Button type="button" variant="secondary" onClick={onStop} aria-label="إيقاف التوليد">
           <Square aria-hidden />

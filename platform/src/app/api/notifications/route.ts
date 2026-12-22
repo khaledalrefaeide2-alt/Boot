@@ -5,8 +5,10 @@ import { jsonError, jsonOk, parseQuery, requireAuth } from '@/lib/api';
 import { paginationSchema } from '@/lib/validation/common';
 import { getAccountScope } from '@/lib/auth/account-scope';
 import { notificationAudience } from '@/lib/notifications';
+import { essentialNotificationWhere } from '@/lib/notification-policy';
 
 const listSchema = paginationSchema.extend({
+  view: z.enum(['essential', 'history']).default('essential'),
   unreadOnly: z.enum(['true', 'false']).default('false'),
 });
 
@@ -17,8 +19,9 @@ export async function GET(request: NextRequest) {
     const query = parseQuery(request, listSchema);
 
     const audience = notificationAudience(user.id, user.role, await getAccountScope());
+    const essential = essentialNotificationWhere(audience);
     const where = {
-      ...audience,
+      ...(query.view === 'history' ? audience : essential),
       ...(query.unreadOnly === 'true' ? { isRead: false } : {}),
     };
 
@@ -31,7 +34,7 @@ export async function GET(request: NextRequest) {
         take: query.pageSize,
       }),
       prisma.notification.count({
-        where: { ...audience, isRead: false },
+        where: { ...essential, isRead: false },
       }),
     ]);
 
