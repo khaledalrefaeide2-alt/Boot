@@ -29,6 +29,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'account.imported': 'استيراد حسابات من ملف Excel',
   'account.grouped': 'إسناد حسابات إلى مجموعة',
   'account.limits_changed': 'تعديل سقف الاستخراج لحسابات',
+  'account.schedule_changed': 'تحويل حسابات بين السحب التلقائي واليدوي',
   'assistant.asked': 'سؤال إلى المساعد الذكي',
   'post.analyzed': 'تحليل منشور بالذكاء الاصطناعي',
   'analysis.corrected': 'تصحيح تحليل آلي',

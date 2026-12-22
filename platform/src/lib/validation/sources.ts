@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AUTO_INTERVALS } from '@/lib/domain/constants';
 import { optionalString, paginationSchema, requiredString, urlSchema } from './common';
 
 export const entityStatusSchema = z.enum(['ACTIVE', 'INACTIVE']);
@@ -147,6 +148,23 @@ export const bulkExtractionSettingsSchema = z.object({
     .int()
     .min(1, 'أقلّ قيمة منشور واحد')
     .max(1000, 'أقصى قيمة ألف منشور في التشغيل الواحد'),
+});
+
+/*
+ * تحويل عدّة حسابات بين السحب التلقائي واليدوي.
+ *
+ * المدة من القائمة المعروضة لا أيّ رقم: الدفعة تصل إلى خمسمئة حساب، ودقيقة
+ * واحدة بدل ساعة تُكتب في طلبٍ مباشر تعني فاتورة بستّين ضعفاً.
+ */
+export const bulkScheduleSchema = z.object({
+  accountIds: bulkExtractionSettingsSchema.shape.accountIds,
+  /** صفر = يدوي فقط */
+  extractionIntervalMinutes: z
+    .number()
+    .refine(
+      (value) => value === 0 || AUTO_INTERVALS.some((interval) => interval.value === value),
+      'مدة التكرار غير متاحة',
+    ),
 });
 
 export type BulkExtractionSettingsInput = z.infer<typeof bulkExtractionSettingsSchema>;

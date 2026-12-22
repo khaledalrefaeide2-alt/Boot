@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarClock,
   FileSpreadsheet,
   FolderInput,
   Play,
@@ -31,13 +32,18 @@ import {
   ACCOUNT_OWNERSHIP_LABELS,
   ACCOUNT_TYPE_LABELS,
   ENTITY_STATUS_LABELS,
+  extractionIntervalLabel,
 } from '@/lib/domain/constants';
 import { arabicPlural, formatNumber, formatRelativeTime } from '@/lib/utils';
 import { AccountFormModal, type AccountRow } from './account-form-modal';
 import { AccountsImportModal } from './import-modal';
 import { BulkRunModal, type RunTarget } from './bulk-run-modal';
 import { BulkExtractionModal, type LimitTarget } from './bulk-extraction-modal';
+import { BulkScheduleModal, type ScheduleTarget } from './bulk-schedule-modal';
 import { AssignGroupModal } from './assign-group-modal';
+
+/** ما تحتاجه الأفعال الجماعية الثلاثة عن الحساب المحدَّد */
+type SelectedAccount = RunTarget & LimitTarget & ScheduleTarget;
 
 interface AccountsResponse {
   accounts: AccountRow[];
@@ -73,9 +79,17 @@ export function AccountsAdminClient({
    * ونافذة الضبط تعرض المدى الحالي قبل التغيير، فلو لم يُحمَل هنا
    * لاحتاجت طلباً ثانياً للقاعدة عن حسابات في يد المتصفّح أصلاً.
    */
-  const [selected, setSelected] = useState<Map<string, RunTarget & LimitTarget>>(new Map());
+  const [selected, setSelected] = useState<Map<string, SelectedAccount>>(
+    new Map(),
+  );
+  /*
+   * مرجع ثابت ما لم يتغيّر التحديد: النوافذ تضبط قيمها حين تتغيّر القائمة،
+   * ومصفوفة جديدة مع كل تحديث للجدول تمحو ما اختاره المستخدم وهي مفتوحة.
+   */
+  const selectedList = useMemo(() => Array.from(selected.values()), [selected]);
   const [runTargets, setRunTargets] = useState<RunTarget[]>([]);
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
 
   /*
@@ -120,13 +134,24 @@ export function AccountsAdminClient({
    * كان هذا الزر يرسل معرّف الحساب وحده بلا نطاق زمني ولا عدد، فيرفضه
    * الخادم لأن التشغيل اليدوي يشترطهما. توحيد المسارين يمنع تكرار ذلك.
    */
-  const toTarget = (account: AccountRow): RunTarget & LimitTarget => ({
+  const toTarget = (account: AccountRow): SelectedAccount => ({
     id: account.id,
     name: account.name,
     platformCode: account.platform.code,
     platformName: account.platform.name,
     maxItemsPerRun: account.maxItemsPerRun,
+    extractionIntervalMinutes: account.extractionIntervalMinutes,
+    enabled: account.isActive && account.status === 'ACTIVE',
   });
+
+  /*
+   * التحديد نسخة من الصفوف لا مرجع إليها، فما حُفظ يُكتب فيها أيضاً.
+   * وبدونه تُفتح النافذة ثانيةً على القيم القديمة كأن الحفظ لم يحدث.
+   */
+  const patchSelected = (patch: Partial<SelectedAccount>) =>
+    setSelected(
+      (current) => new Map(Array.from(current, ([id, target]) => [id, { ...target, ...patch }])),
+    );
 
   const deleteMutation = useMutation({
     mutationFn: (account: AccountRow) =>
@@ -298,13 +323,19 @@ export function AccountsAdminClient({
               </Button>
             )}
             {canManageAccounts && (
+              <Button size="sm" variant="secondary" onClick={() => setScheduleOpen(true)}>
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                تلقائي أو يدوي
+              </Button>
+            )}
+            {canManageAccounts && (
               <Button size="sm" variant="secondary" onClick={() => setLimitsOpen(true)}>
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
                 سقف المنشورات
               </Button>
             )}
             {canRunExtraction && (
-              <Button size="sm" onClick={() => setRunTargets(Array.from(selected.values()))}>
+              <Button size="sm" onClick={() => setRunTargets(selectedList)}>
                 <Play className="h-3.5 w-3.5" aria-hidden />
                 استخراج جماعي
               </Button>
@@ -367,7 +398,7 @@ export function AccountsAdminClient({
                     <TH>النوع</TH>
                     <TH>الملكية</TH>
                     <TH>الحالة</TH>
-                    <TH>التكرار</TH>
+                    <TH>السحب</TH>
                     <TH>المنشورات</TH>
                     <TH>آخر استخراج</TH>
                     <TH className="text-end">إجراءات</TH>
@@ -434,9 +465,16 @@ export function AccountsAdminClient({
                         </Badge>
                       </TD>
                       <TD className="text-xs text-muted-foreground">
-                        {account.extractionIntervalMinutes > 0
-                          ? `كل ${formatNumber(account.extractionIntervalMinutes)} دقيقة`
-                          : 'يدوي فقط'}
+                        {account.extractionIntervalMinutes > 0 ? (
+                          <span className="flex flex-col items-start gap-1 whitespace-nowrap">
+                            <Badge tone="info" size="sm">
+                              تلقائي
+                            </Badge>
+                            {extractionIntervalLabel(account.extractionIntervalMinutes)}
+                          </span>
+                        ) : (
+                          'يدوي'
+                        )}
                       </TD>
                       <TD className="num">{formatNumber(account._count.posts)}</TD>
                       <TD className="text-xs text-muted-foreground">
@@ -523,9 +561,9 @@ export function AccountsAdminClient({
 
       <BulkExtractionModal
         open={limitsOpen}
-        targets={Array.from(selected.values())}
+        targets={selectedList}
         onClose={() => setLimitsOpen(false)}
-        onSaved={() => {
+        onSaved={(maxItemsPerRun) => {
           /*
            * التحديد يبقى بعد الحفظ خلافاً لإسناد المجموعة.
            *
@@ -533,6 +571,17 @@ export function AccountsAdminClient({
            * الجدول. وتصفيرُ التحديد هنا يُجبر من أراد تعديلاً ثانياً على
            * إعادة تحديد أربعين صفّاً من جديد.
            */
+          patchSelected({ maxItemsPerRun });
+          void invalidate();
+        }}
+      />
+
+      <BulkScheduleModal
+        open={scheduleOpen}
+        targets={selectedList}
+        onClose={() => setScheduleOpen(false)}
+        onSaved={(extractionIntervalMinutes) => {
+          patchSelected({ extractionIntervalMinutes });
           void invalidate();
         }}
       />

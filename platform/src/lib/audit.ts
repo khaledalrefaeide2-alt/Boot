@@ -34,6 +34,7 @@ export const AUDIT_ACTIONS = {
   ACCOUNTS_IMPORTED: 'account.imported',
   ACCOUNTS_GROUPED: 'account.grouped',
   ACCOUNTS_LIMITS_CHANGED: 'account.limits_changed',
+  ACCOUNTS_SCHEDULE_CHANGED: 'account.schedule_changed',
 
   ASSISTANT_ASKED: 'assistant.asked',
   ASSISTANT_MEMORY_SAVED: 'assistant.memory.saved',

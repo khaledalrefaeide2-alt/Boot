@@ -19,6 +19,7 @@ import {
   ACCOUNT_VISIBILITY_LABELS,
   EXTRACTION_STATUS_LABELS,
   EXTRACTION_STATUS_TONE,
+  extractionIntervalLabel,
   languageLabel,
 } from '@/lib/domain/constants';
 import { formatCompactNumber, formatDateTime, formatNumber, safeExternalUrl, truncate } from '@/lib/utils';
@@ -162,9 +163,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
               </Badge>
             </DetailRow>
             <DetailRow label="تكرار الاستخراج">
-              {account.extractionIntervalMinutes > 0
-                ? `كل ${formatNumber(account.extractionIntervalMinutes)} دقيقة`
-                : 'يدوي فقط'}
+              {extractionIntervalLabel(account.extractionIntervalMinutes)}
             </DetailRow>
             <DetailRow label="نافذة الاستخراج">
               <span className="num">{account.extractionWindowDays}</span> يوماً

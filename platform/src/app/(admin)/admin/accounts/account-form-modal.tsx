@@ -13,6 +13,7 @@ import {
   ACCOUNT_OWNERSHIP_LABELS,
   ACCOUNT_TYPE_LABELS,
   ACCOUNT_VISIBILITY_LABELS,
+  AUTO_INTERVALS,
   ENTITY_STATUS_LABELS,
   LANGUAGE_LABELS,
 } from '@/lib/domain/constants';
@@ -53,15 +54,7 @@ export interface AccountRow {
 }
 
 /** فترات التكرار الجاهزة — 0 يعني تشغيل يدوي فقط */
-const INTERVALS = [
-  { value: 0, label: 'يدوي فقط' },
-  { value: 30, label: 'كل 30 دقيقة' },
-  { value: 60, label: 'كل ساعة' },
-  { value: 180, label: 'كل 3 ساعات' },
-  { value: 360, label: 'كل 6 ساعات' },
-  { value: 720, label: 'كل 12 ساعة' },
-  { value: 1440, label: 'يومياً' },
-];
+const INTERVALS = [{ value: 0, label: 'يدوي فقط' }, ...AUTO_INTERVALS];
 
 const EMPTY = {
   platformId: '',

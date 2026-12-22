@@ -54,7 +54,7 @@ export function BulkExtractionModal({
   targets: LimitTarget[];
   open: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (maxItemsPerRun: number) => void;
 }) {
   const toast = useToast();
   const [value, setValue] = useState('100');
@@ -95,7 +95,7 @@ export function BulkExtractionModal({
           : `تغيّر ${data.changed} ${plural}` +
               (data.skipped > 0 ? ` — و${data.skipped} خارج نطاقك لم تُعدَّل` : ''),
       );
-      onSaved();
+      onSaved(data.maxItemsPerRun);
       onClose();
     },
     onError: (error) =>

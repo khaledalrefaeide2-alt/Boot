@@ -1,6 +1,7 @@
 import 'server-only';
 import { prisma } from '@/lib/db';
 import { env } from '@/lib/env';
+import { isRedisReady } from '@/lib/redis';
 import { createExtractionRun, ExtractionError } from '@/lib/extraction/service';
 
 /**
@@ -27,49 +28,97 @@ export async function releaseStaleRuns(): Promise<number> {
 }
 
 /**
- * الجدولة التلقائية للاستخراج.
- * الحساب يُجدول عندما يمرّ على آخر استخراج ناجح أكثر من مدة التكرار المحددة له.
+ * كم عملية قائمة نسمح بها قبل أن نجدول المزيد.
+ *
+ * ضعف التزامن: واحدة تعمل وأخرى تليها لكل خانة. وما زاد لا يُسرّع شيئاً —
+ * ينتظر في الطابور حتى يتجاوز مهلة «العالق» فيُحسب فاشلاً وهو لم يبدأ،
+ * ثم يُجدول ثانيةً. أربعون حساباً حُوّلت إلى «تلقائي» معاً كانت تصير
+ * ثمانين عملية مدفوعة.
+ */
+const MAX_IN_FLIGHT = Number(process.env.WORKER_CONCURRENCY ?? 2) * 2;
+
+/**
+ * نقرأ من المستحقين أكثر ممّا نشغّل.
+ *
+ * الحساب الذي يُرفض تشغيله (منصة بلا مشغّل مثلاً) لا يُنشئ محاولة، فيبقى
+ * أول القائمة في كل دورة. ولو قرأنا بعدد الخانات وحدها لاحتلّها أربعة
+ * حسابات من هذا النوع، ولم يصل الدور إلى أحد بعدها.
+ */
+const CANDIDATES = 500;
+
+/**
+ * الحسابات المستحقة الآن، الأقدم استحقاقاً أولاً.
+ *
+ * ★ المدة تُقاس من آخر **محاولة** مجدولة لا من آخر نجاح.
+ *
+ *   `lastExtractedAt` لا يتحرّك عند الفشل ولا عند «لا نتائج». فلو قيست
+ *   المدة منه وحده لبقي الحساب المتعثر مستحقاً إلى الأبد، وشُغِّل كل
+ *   دقيقة بدل كل ست ساعات — وكل تشغيل مدفوع. و«كل ٦ ساعات» وعدٌ بالكلفة
+ *   قبل أن تكون وعداً بالحداثة.
+ *
+ * ★ والاستحقاق يُحسب في القاعدة لا بعد القراءة.
+ *
+ *   قراءة خمسين ثم تصفيتها تعني أن الحساب الحادي والخمسين قد لا يصل
+ *   دوره أبداً ما دامت الخمسون الأولى تملأ الدفعة وهي غير مستحقة.
+ */
+export async function findDueAccounts(
+  db: Pick<typeof prisma, '$queryRaw'>,
+  limit: number,
+): Promise<{ id: string; name: string; extractionIntervalMinutes: number }[]> {
+  return db.$queryRaw`
+    SELECT a."id", a."name", a."extractionIntervalMinutes"
+    FROM "accounts" a
+    JOIN "platforms" p ON p."id" = a."platformId" AND p."status" = 'ACTIVE'
+    LEFT JOIN LATERAL (
+      SELECT max(r."createdAt") FILTER (WHERE r."trigger" = 'SCHEDULED') AS "lastAttempt",
+             count(*) FILTER (WHERE r."status" IN ('PENDING', 'RUNNING')) AS "open"
+      FROM "extraction_runs" r
+      WHERE r."accountId" = a."id"
+    ) runs ON true
+    CROSS JOIN LATERAL (
+      SELECT GREATEST(a."lastExtractedAt", runs."lastAttempt")
+             + a."extractionIntervalMinutes" * interval '1 minute' AS "at"
+    ) due
+    WHERE a."isActive"
+      AND a."status" = 'ACTIVE'
+      AND a."extractionIntervalMinutes" > 0
+      AND runs."open" = 0
+      AND (due."at" IS NULL OR due."at" <= (now() AT TIME ZONE 'UTC'))
+    ORDER BY due."at" ASC NULLS FIRST, a."id" ASC
+    LIMIT ${limit}
+  `;
+}
+
+/**
+ * الجدولة التلقائية للاستخراج — تعمل كل دقيقة.
  * تكرار = 0 يعني تشغيل يدوي فقط.
  */
 export async function scheduleDueAccounts(): Promise<number> {
-  const now = new Date();
-
   // قبل الجدولة نحرّر العالق، وإلا بقيت حساباته متخطّاة إلى الأبد
   await releaseStaleRuns();
 
-  const accounts = await prisma.account.findMany({
-    where: {
-      isActive: true,
-      status: 'ACTIVE',
-      extractionIntervalMinutes: { gt: 0 },
-      platform: { status: 'ACTIVE' },
-      // لا نجدول حساباً له عملية قائمة
-      runs: { none: { status: { in: ['PENDING', 'RUNNING'] } } },
-    },
-    select: {
-      id: true,
-      name: true,
-      extractionIntervalMinutes: true,
-      lastExtractedAt: true,
-    },
-    take: 50,
+  /*
+   * بلا طابور لا جدولة: العملية التي لا تدخل الطابور تُسجَّل فاشلة، فتُحسب
+   * محاولة وتؤخّر الحساب مدّته كاملة بسبب انقطاع دام دقيقة.
+   */
+  if (!(await isRedisReady())) return 0;
+
+  const inFlight = await prisma.extractionRun.count({
+    where: { status: { in: ['PENDING', 'RUNNING'] } },
   });
+  const slots = MAX_IN_FLIGHT - inFlight;
+  if (slots <= 0) return 0;
 
   let queued = 0;
 
-  for (const account of accounts) {
-    const dueAt = account.lastExtractedAt
-      ? new Date(account.lastExtractedAt.getTime() + account.extractionIntervalMinutes * 60_000)
-      : new Date(0);
-
-    if (dueAt > now) continue;
-
+  for (const account of await findDueAccounts(prisma, CANDIDATES)) {
+    if (queued >= slots) break;
     try {
       await createExtractionRun({ accountId: account.id, trigger: 'SCHEDULED' });
       await prisma.account.update({
         where: { id: account.id },
         data: {
-          nextRunAt: new Date(now.getTime() + account.extractionIntervalMinutes * 60_000),
+          nextRunAt: new Date(Date.now() + account.extractionIntervalMinutes * 60_000),
         },
       });
       queued += 1;

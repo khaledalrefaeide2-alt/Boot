@@ -39,6 +39,24 @@ export const ENTITY_STATUS_LABELS: Record<EntityStatus, string> = {
   INACTIVE: 'متوقف',
 };
 
+/** مدد السحب التلقائي المتاحة بالدقائق. والصفر خارجها: يعني «يدوي فقط» */
+export const AUTO_INTERVALS = [
+  { value: 30, label: 'كل 30 دقيقة' },
+  { value: 60, label: 'كل ساعة' },
+  { value: 180, label: 'كل 3 ساعات' },
+  { value: 360, label: 'كل 6 ساعات' },
+  { value: 720, label: 'كل 12 ساعة' },
+  { value: 1440, label: 'يومياً' },
+] as const;
+
+/** «كل 6 ساعات» لا «كل 360 دقيقة» — والمدة غير المألوفة تُعرض بدقائقها */
+export function extractionIntervalLabel(minutes: number): string {
+  if (minutes <= 0) return 'يدوي فقط';
+  return (
+    AUTO_INTERVALS.find((interval) => interval.value === minutes)?.label ?? `كل ${minutes} دقيقة`
+  );
+}
+
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   PAGE: 'صفحة',
   PROFILE: 'حساب شخصي',
