@@ -12,7 +12,7 @@ import {
 } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { getAccountScope, scopeAllows } from '@/lib/auth/account-scope';
-import { checkRateLimit, rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { refundQuota, reserveQuota, RATE_LIMITS } from '@/lib/rate-limit';
 import { createExtractionRun, ExtractionError } from '@/lib/extraction/service';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 import { getQueueHealth } from '@/lib/queue';
@@ -93,8 +93,13 @@ export async function POST(request: NextRequest) {
      */
     const hourlyLimit = await getExtractionHourlyLimit();
     if (hourlyLimit > 0) {
-      const quota = await checkRateLimit(`extraction:${actor.id}`, hourlyLimit);
-      if (quota.remaining < allowed.length) {
+      const quota = await reserveQuota(
+        `extraction:${actor.id}`,
+        allowed.length,
+        hourlyLimit,
+        RATE_LIMITS.EXTRACTION_RUN.window,
+      );
+      if (!quota.allowed) {
         throw errors.tooMany(
           quota.remaining === 0
             ? `استنفدت سقف عمليات الاستخراج في هذه الساعة (${hourlyLimit})؛ يمكن رفعه من الإعدادات`
@@ -137,16 +142,6 @@ export async function POST(request: NextRequest) {
           resultsType: code === 'instagram' ? (input.resultsType ?? null) : null,
         });
 
-        // الحصة تُستهلك بما نُفِّذ فعلاً، فالفشل لا يُحسب على المستخدم.
-        // وبلا سقف لا عدّاد يُزاد أصلاً.
-        if (hourlyLimit > 0) {
-          await rateLimit(
-            `extraction:${actor.id}`,
-            hourlyLimit,
-            RATE_LIMITS.EXTRACTION_RUN.window,
-          );
-        }
-
         outcomes.push({ ...base, runId: run.id, queued, reason: null });
       } catch (error) {
         outcomes.push({
@@ -158,6 +153,8 @@ export async function POST(request: NextRequest) {
 
     const started = outcomes.filter((row) => row.runId !== null);
     const failed = outcomes.filter((row) => row.runId === null);
+    // ما لم يُنشأ يعود إلى الحصّة — حُجزت الدفعة كلّها مقدّماً
+    if (hourlyLimit > 0) await refundQuota(`extraction:${actor.id}`, failed.length);
     const notQueued = started.filter((row) => !row.queued).length;
 
     /*

@@ -22,7 +22,8 @@ import { audit, AUDIT_ACTIONS } from '@/lib/audit';
  */
 export async function GET() {
   try {
-    await requirePermission(PERMISSIONS.POSTS_VIEW);
+    // بصلاحية الشاشة التي تعرضها — كانت مفتوحةً لكلّ من يرى منشوراً
+    await requirePermission(PERMISSIONS.TAXONOMY_MANAGE);
     const topics = await prisma.searchTopic.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: {

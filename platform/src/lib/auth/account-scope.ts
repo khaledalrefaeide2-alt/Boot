@@ -46,6 +46,23 @@ export function intersectScope(scope: AccountScope, requested: string[]): string
   return requested.filter((id) => scope.includes(id));
 }
 
+/**
+ * هل يغطّي نطاقُ المنفّذ نطاقاً آخر؟ — سقفُ ما يجوز له منحه أو استلامه.
+ *
+ * ★ المقيَّد بحسابات بعينها قد يكون مديراً، والمدير يُنشئ المستخدمين.
+ *
+ *   فكان يكفيه أن يُنشئ مشرفاً بكلمةٍ يعرفها — ويولد المستخدم بنطاق «كل
+ *   الحسابات» — ثمّ يدخل به فيرى ما حُجب عنه. ومثله أن يمنح غيره النطاق
+ *   كلّه، أو يولّد رابط استعادة لمن نطاقه أوسع ثمّ يستعمله هو.
+ *
+ * دالّة خالصة — تُفحص في `verify:hardening`.
+ */
+export function scopeCovers(actor: AccountScope, target: AccountScope): boolean {
+  if (actor === null) return true;
+  if (target === null) return false;
+  return target.every((id) => actor.includes(id));
+}
+
 /** هل يملك المستخدم صلاحية رؤية بيانات هذا الحساب؟ */
 export function scopeAllows(scope: AccountScope, accountId: string | null): boolean {
   if (scope === null) return true;

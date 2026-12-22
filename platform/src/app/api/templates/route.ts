@@ -26,7 +26,8 @@ const createSchema = z.object({
 /** قوالب التقارير وسجل عمليات التصدير */
 export async function GET() {
   try {
-    await requirePermission(PERMISSIONS.REPORTS_VIEW);
+    // بصلاحية الشاشة التي تعرضها — كانت مفتوحةً لكلّ من يرى منشوراً
+    await requirePermission(PERMISSIONS.REPORTS_TEMPLATES);
 
     const [templates, recentRuns] = await Promise.all([
       prisma.reportTemplate.findMany({

@@ -6,17 +6,22 @@ import {
   jsonError,
   jsonOk,
   parseBody,
+  requireAnyPermission,
   requireCsrf,
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
+import { getAccountScope } from '@/lib/auth/account-scope';
+import { assertActorAllowed } from '@/lib/apify/actor-policy';
 import { createPlatformSchema } from '@/lib/validation/sources';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 
 /** قائمة المنصات مع عدد الحسابات والمنشورات */
 export async function GET() {
   try {
-    await requirePermission(PERMISSIONS.PLATFORMS_VIEW);
+    // لشاشتَي إدارة المنصات والحسابات؛ والقارئ يأخذ منصّاته من /api/filters/options
+    await requireAnyPermission([PERMISSIONS.PLATFORMS_MANAGE, PERMISSIONS.ACCOUNTS_MANAGE]);
+    const scope = await getAccountScope();
 
     const platforms = await prisma.platform.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -31,7 +36,12 @@ export async function GET() {
         defaultActorId: true,
         createdAt: true,
         updatedAt: true,
-        _count: { select: { accounts: true, posts: true } },
+        _count: {
+          select: {
+            accounts: scope === null ? true : { where: { id: { in: scope } } },
+            posts: scope === null ? true : { where: { accountId: { in: scope } } },
+          },
+        },
       },
     });
 
@@ -48,6 +58,8 @@ export async function POST(request: NextRequest) {
     await guardMutationRate(actor.id);
 
     const input = await parseBody(request, createPlatformSchema);
+
+    await assertActorAllowed(actor, input.defaultActorId);
 
     const existing = await prisma.platform.findUnique({ where: { code: input.code } });
     if (existing) throw errors.conflict('رمز المنصة مستخدم مسبقاً');

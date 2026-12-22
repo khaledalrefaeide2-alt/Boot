@@ -10,6 +10,7 @@ import {
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
+import { assertActorAllowed } from '@/lib/apify/actor-policy';
 import { updatePlatformSchema } from '@/lib/validation/sources';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 
@@ -17,7 +18,14 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: NextRequest, { params }: Params) {
   try {
-    await requirePermission(PERMISSIONS.PLATFORMS_VIEW);
+    /*
+     * ★ الردّ يحمل `defaultActorInput` — وفيه ما يُمرَّر إلى المشغّل.
+     *
+     *   وبعض المشغّلات تُعطى فيه كوكيز جلسةٍ أو بيانات وكيل. وكان المسار
+     *   مفتوحاً لكلّ من يرى المنصات، والمستخدم العادي منهم. فهو الآن لمن
+     *   يملك تعديل هذه المُدخلات وحده.
+     */
+    await requirePermission(PERMISSIONS.PLATFORMS_MANAGE);
     const { id } = await params;
 
     const platform = await prisma.platform.findUnique({
@@ -41,8 +49,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const { id } = await params;
     const input = await parseBody(request, updatePlatformSchema);
 
-    const existing = await prisma.platform.findUnique({ where: { id }, select: { name: true } });
+    const existing = await prisma.platform.findUnique({ where: { id }, select: { name: true, defaultActorId: true } });
     if (!existing) throw errors.notFound('المنصة غير موجودة');
+    await assertActorAllowed(actor, input.defaultActorId, existing.defaultActorId);
 
     const platform = await prisma.platform.update({
       where: { id },

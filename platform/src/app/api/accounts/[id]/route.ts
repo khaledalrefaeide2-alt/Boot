@@ -10,6 +10,7 @@ import {
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
+import { assertActorAllowed } from '@/lib/apify/actor-policy';
 import { getAccountScope, scopeAllows } from '@/lib/auth/account-scope';
 import { updateAccountSchema } from '@/lib/validation/sources';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
@@ -53,7 +54,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     const existing = await prisma.account.findUnique({
       where: { id },
-      select: { id: true, name: true, platformId: true, url: true },
+      select: { id: true, name: true, platformId: true, url: true, actorIdOverride: true },
     });
     if (!existing) throw errors.notFound('الحساب غير موجود');
     // التعديل يتبع الاطلاع: من لا يرى الحساب لا يعدّله
@@ -62,6 +63,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     }
 
     // منع تكرار الرابط داخل المنصة نفسها
+    await assertActorAllowed(actor, input.actorIdOverride, existing.actorIdOverride);
+
     if (input.url && input.url !== existing.url) {
       const duplicate = await prisma.account.findUnique({
         where: {

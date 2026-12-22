@@ -7,7 +7,8 @@ import type { Prisma } from '@/generated/prisma';
 
 export async function GET(request: NextRequest) {
   try {
-    await requirePermission(PERMISSIONS.POSTS_VIEW);
+    // بصلاحية الشاشة التي تعرضها — كانت مفتوحةً لكلّ من يرى منشوراً
+    await requirePermission(PERMISSIONS.TAXONOMY_MANAGE);
     const query = parseQuery(request, listTaxonomySchema);
 
     const where: Prisma.HashtagWhereInput = {

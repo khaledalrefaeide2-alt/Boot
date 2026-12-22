@@ -29,9 +29,16 @@ async function ownedMemory(id: string, userId: string, canGlobal: boolean) {
   if (!memory) throw errors.notFound('التعليمة غير موجودة');
 
   // العامّة يملكها من يملك إدارة التصنيف، ولو أنشأها غيره
-  const mine = memory.userId === userId;
-  const globalAndAllowed = memory.scope === 'GLOBAL' && canGlobal;
-  if (!mine && !globalAndAllowed) throw errors.notFound('التعليمة غير موجودة');
+  /*
+   * ★ العامّة لمن يملك العامّة — وإن كتبها غيره، وإن كان هو كاتبها.
+   *
+   *   كان الشرط «ملكي، أو عامّةٌ ولي إذنها». فمشرفٌ كتب تعليمةً عامّة ثمّ
+   *   خُفض إلى مستخدم عادي بقي يعدّلها لأنّها «ملكه» — وهي تُحقن في رسالة
+   *   النظام لكلّ من يسأل المساعد، والمالك منهم. فخفضُ الدور لم يكن
+   *   ينزع عنه أوسع ما يملك أثراً.
+   */
+  const allowed = memory.scope === 'GLOBAL' ? canGlobal : memory.userId === userId;
+  if (!allowed) throw errors.notFound('التعليمة غير موجودة');
 
   return memory;
 }

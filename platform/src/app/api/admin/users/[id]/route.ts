@@ -9,7 +9,7 @@ import {
   requireCsrf,
   requirePermission,
 } from '@/lib/api';
-import { PERMISSIONS, assignableRoles, canManageUserWithRole } from '@/lib/auth/rbac';
+import { PERMISSIONS, assignableRoles, can, canManageUserWithRole } from '@/lib/auth/rbac';
 import { updateUserSchema } from '@/lib/validation/users';
 import { revokeAllSessions } from '@/lib/auth/session';
 import { clearLoginLocks } from '@/lib/auth/login-guard';
@@ -70,6 +70,21 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     // لا يُعدَّل مستخدم في رتبة أعلى أو مساوية إلا من المالك
     if (!canManageUserWithRole(actor.role, target.role) && actor.id !== target.id) {
       throw errors.forbidden('لا تملك صلاحية التعديل على هذا المستخدم');
+    }
+
+    /*
+     * لكلّ حقلٍ صلاحيته: تعديلُ الاسم لا يحمل معه تغييرَ الدور.
+     *
+     * والمدير والمالك يملكانها كلّها، فلا يتغيّر شيءٌ عليهما. والحدّ لمن
+     * مُنح `users.update` فردياً فوق دوره (عمود `permissions`).
+     */
+    if (input.role && input.role !== target.role && !can(actor, PERMISSIONS.USERS_ROLES)) {
+      throw errors.forbidden('لا تملك صلاحية تغيير الأدوار');
+    }
+    if (input.status && input.status !== target.status) {
+      const needed =
+        input.status === 'DISABLED' ? PERMISSIONS.USERS_DISABLE : PERMISSIONS.USERS_APPROVE;
+      if (!can(actor, needed)) throw errors.forbidden('لا تملك صلاحية تغيير حالة المستخدم');
     }
 
     if (input.role && input.role !== target.role) {

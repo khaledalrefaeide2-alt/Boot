@@ -29,14 +29,14 @@ export default async function PlatformDetailPage({
 
   const platform = await prisma.platform.findUnique({
     where: { id },
-    select: { id: true, name: true, code: true, defaultActorId: true },
+    select: { id: true, name: true, code: true },
   });
   if (!platform) notFound();
 
   const scope = await getAccountScope();
 
   const [stats, accounts] = await Promise.all([
-    getOverviewStats({ platformId: id, range: 'all', includeHidden: 'false' }, scope),
+    getOverviewStats({ platformId: id, range: 'all' }, scope),
     prisma.account.findMany({
       // جدول الحسابات لا يتبع البطاقات تلقائياً: البطاقات تمرّ بـ buildPostWhere
       // وهذا استعلام مباشر على الحسابات، فيُحصر بالنطاق صراحةً

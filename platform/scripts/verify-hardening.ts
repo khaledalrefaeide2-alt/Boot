@@ -19,6 +19,9 @@
  *   ١٢) كلمة مرور المالك الأولى باقية في بيئة عملية الخادم.
  *   ١٣) جرس التنبيهات يعدّ للمقيَّد ما لا تعرضه له القائمة.
  *
+ *   والدفعة الثالثة — قراءةُ المسارات كلّها لا البحثُ فيها: ستّ عشرة
+ *   ثغرةً جُرّبت فنجحت، أكبرُها تصديرُ المنشورات المخفية لمستخدمٍ عادي.
+ *
  *   والتحقّق الحيّ (طلباتٌ فعلية على خادمٍ محلّي) جرى عند الإصلاح. وما
  *   هنا يُشغَّل بلا خادم ولا قاعدة: الدوالّ الخالصة تُختبر بمدخلاتها،
  *   وما لا يُختبر إلا حيّاً يُحرس بشكل الشيفرة.
@@ -352,7 +355,7 @@ async function main() {
   const password = readCode('src/app/api/profile/password/route.ts');
   check(
     'تخمين كلمة المرور الحالية محدود',
-    /RATE_LIMITS\.PASSWORD_CHANGE/.test(password) && /recordFailedAttempt\(limitKey/.test(password),
+    /RATE_LIMITS\.PASSWORD_CHANGE/.test(password) && /rateLimit\(\s*limitKey/.test(password),
   );
   const limiter = readCode('src/lib/rate-limit.ts');
   check(
@@ -524,6 +527,150 @@ async function main() {
   const bare = await probe([403, 'not json']);
   check('وردٌّ بلا تفاصيل يبقى مفهوماً', !bare.ok && /HTTP 403/.test(bare.message), bare.message);
   apifyMock.close();
+
+  // ══════════════ الدفعة الثالثة: ما كشفته قراءةُ المسارات كلّها ══════════════
+
+  // ١) المنشورات المخفية: الصلاحية في المخطّط لا في كلّ مسار
+  const { postFiltersSchema, listPostsSchema } = await import('../src/lib/validation/posts');
+  const { buildPostWhere } = await import('../src/lib/queries/posts');
+  const asked = postFiltersSchema.parse({ includeHidden: 'true', range: 'all' });
+  check('الفلاتر المشتركة تُسقط includeHidden مهما أُرسل', !('includeHidden' in asked));
+  check('فالاستعلام المبنيّ منها يستبعد المخفيّ', buildPostWhere(asked, null).isHidden === false);
+  check('وقائمة المراجعة وحدها تعرفه', listPostsSchema.parse({ includeHidden: 'true' }).includeHidden === 'true');
+  const hiddenUsers = srcFiles.filter(
+    (f) => f.includes('/app/api/') && /includeHidden/.test(readFileSync(f, 'utf8')),
+  );
+  check(
+    'ومسارٌ واحد يستعمله، ويفحص POSTS_REVIEW',
+    hiddenUsers.length === 1 &&
+      /includeHidden === 'true' && can\(user, PERMISSIONS\.POSTS_REVIEW\)/.test(readFileSync(hiddenUsers[0]!, 'utf8')),
+    hiddenUsers.map((f) => f.slice(root.length + 1)).join('، '),
+  );
+  check('ووسمٌ غير معروف يُردّ قبل القاعدة', !postFiltersSchema.safeParse({ label: 'X' }).success);
+
+  // ٢) كلّ صفحةٍ تقرأ القاعدة مباشرةً تعرف النطاق
+  const unscoped = srcFiles.filter((f) => {
+    if (!f.endsWith('page.tsx')) return false;
+    const code = readFileSync(f, 'utf8');
+    return /prisma\./.test(code) && !/getAccountScope\(\)/.test(code);
+  });
+  check(
+    'لا صفحةَ تقرأ القاعدة بلا نطاق الحسابات',
+    unscoped.length === 0,
+    unscoped.map((f) => f.slice(root.length + 1)).join('، ') || 'صفحةُ الاستخراج كانت تعرض ما يحجبه مسارها',
+  );
+  check('والمقيَّد يرى في سجلّ التدقيق أثره وحده', /\.\.\.own,/.test(readCode('src/app/api/audit/route.ts')));
+
+  // ٣) قوائم الإدارة بصلاحية شاشتها
+  for (const [route, permission] of [
+    ['taxonomy/hashtags', 'TAXONOMY_MANAGE'],
+    ['taxonomy/keywords', 'TAXONOMY_MANAGE'],
+    ['taxonomy/topics', 'TAXONOMY_MANAGE'],
+    ['taxonomy/search-topics', 'TAXONOMY_MANAGE'],
+    ['templates', 'REPORTS_TEMPLATES'],
+    ['platforms', 'PLATFORMS_MANAGE'],
+    ['platforms/[id]', 'PLATFORMS_MANAGE'],
+  ] as const) {
+    const code = readCode(`src/app/api/${route}/route.ts`);
+    const get = code.slice(code.indexOf('export async function GET'));
+    const body = get.slice(0, get.indexOf('export async function', 10) + 1 || undefined);
+    check(`قراءة ${route} بصلاحية ${permission}`, body.includes(permission) && !/POSTS_VIEW|PLATFORMS_VIEW|REPORTS_VIEW/.test(body));
+  }
+
+  // ٤) الامتياز: مشغّل جديد، وتعليمة عامة، ونطاقٌ لا يُوسَّع
+  for (const route of ['accounts/route.ts', 'accounts/[id]/route.ts', 'platforms/route.ts', 'platforms/[id]/route.ts']) {
+    check(`معرّف المشغّل يمرّ بالاعتماد: ${route}`, /await assertActorAllowed\(actor, input\./.test(readCode(`src/app/api/${route}`)));
+  }
+  check(
+    'والتعليمة العامّة لمن يملك العامّة وإن كتبها غيره',
+    /memory\.scope === 'GLOBAL' \? canGlobal : memory\.userId === userId/.test(
+      readCode('src/app/api/assistant/memories/[id]/route.ts'),
+    ),
+  );
+  const { scopeCovers } = await import('../src/lib/auth/account-scope');
+  check(
+    'النطاق الأوسع لا يُمنح ممّن هو أضيق',
+    scopeCovers(null, null) && scopeCovers(null, ['a']) && scopeCovers(['a', 'b'], ['a']) &&
+      !scopeCovers(['a'], null) && !scopeCovers(['a'], ['a', 'b']) && !scopeCovers([], ['a']),
+  );
+  for (const route of ['admin/users/[id]/accounts/route.ts', 'admin/users/[id]/reset-link/route.ts']) {
+    check(`ويُفحص في ${route}`, /scopeCovers\(/.test(readCode(`src/app/api/${route}`)));
+  }
+  check('ومن يُنشئه مقيَّدٌ يولد مقيَّداً', /accountAccess: 'ASSIGNED' as const/.test(readCode('src/app/api/admin/users/route.ts')));
+  check(
+    'ورمز الاستعادة يُحجز بشرطٍ في القاعدة — مرّةً واحدة ولو توازت الطلبات',
+    /updateMany\(\{\s*where: \{ id: record\.id, usedAt: null/.test(readCode('src/app/api/auth/reset-password/route.ts')) &&
+      /claimed\.count !== 1/.test(readCode('src/app/api/auth/reset-password/route.ts')),
+  );
+
+  // ٥) الدخول تحت التوازي
+  const loginNow = readCode('src/app/api/auth/login/route.ts');
+  check(
+    'المحاولة تُعدّ قبل التحقّق من الكلمة',
+    loginNow.indexOf('await rateLimit(rule.key') > 0 &&
+      loginNow.indexOf('await rateLimit(rule.key') < loginNow.indexOf('verifyPassword(password'),
+  );
+  check('والحجب يُسجَّل مرّةً لكلّ نافذة', /if \(ipLimit\.firstBlock\)/.test(loginNow));
+  const { verifyPassword, HashQueueFullError } = await import('../src/lib/auth/password');
+  let maxLag = 0;
+  let last = performance.now();
+  const ticker = setInterval(() => {
+    maxLag = Math.max(maxLag, performance.now() - last);
+    last = performance.now();
+  }, 5);
+  const burst = await Promise.allSettled(Array.from({ length: 30 }, () => verifyPassword('x', null)));
+  clearInterval(ticker);
+  const refused = burst.filter((r) => r.status === 'rejected' && r.reason instanceof HashQueueFullError).length;
+  check('طابور التجزئة محدود: 25 تُقبل والباقي يُردّ', refused === 5, `رُدّ ${refused} من 30`);
+  check('ولا يحبس الخيط: أطول توقّفٍ دون 400ms', maxLag < 400, `${maxLag.toFixed(0)}ms`);
+
+  const { rateLimitAddress } = await import('../src/lib/auth/login-guard');
+  check(
+    'وعناوين IPv6 تُحسب على شبكتها لا على العنوان',
+    rateLimitAddress('2a02:4780:1:2:aaaa::1') === rateLimitAddress('2a02:4780:1:2:bbbb:c:d:e') &&
+      rateLimitAddress('2a02:4780:1:2::1') !== rateLimitAddress('2a02:4780:1:3::1') &&
+      rateLimitAddress('2A02:4780:0001:0002::1') === rateLimitAddress('2a02:4780:1:2::9') &&
+      rateLimitAddress('::ffff:1.2.3.4') === '1.2.3.4' &&
+      rateLimitAddress('1.2.3.4') === '1.2.3.4' &&
+      rateLimitAddress(null) === 'unknown',
+    rateLimitAddress('2a02:4780:1:2:aaaa::1'),
+  );
+  check('و«نسيت كلمة المرور» يعمل بعد الردّ — فلا زمنَ يدلّ', /after\(\(\) =>/.test(readCode('src/app/api/auth/forgot-password/route.ts')));
+
+  // ٦) الجسم والمصدر
+  const { parseBody, ApiError } = await import('../src/lib/api');
+  const { z } = await import('zod');
+  const statusOf = async (request: Request) => {
+    try {
+      await parseBody(request, z.object({ a: z.string() }));
+      return 200;
+    } catch (error) {
+      return error instanceof ApiError ? error.status : 500;
+    }
+  };
+  const post = (body: BodyInit, extra: object = {}) =>
+    new Request('http://x/', { method: 'POST', body, ...extra } as RequestInit);
+  const chunk = new Uint8Array(256 * 1024).fill(97);
+  let sent = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      sent += 1;
+      controller.enqueue(chunk);
+    },
+  });
+  check('جسمٌ سليم يُقرأ', (await statusOf(post(JSON.stringify({ a: 'نصّ عربي' })))) === 200);
+  check('وجسمٌ كبير يُردّ 413', (await statusOf(post(JSON.stringify({ a: 'x'.repeat(2e6) })))) === 413);
+  check(
+    'ومجزّأٌ بلا طولٍ معلن يُقطع عند السقف',
+    (await statusOf(post(endless, { duplex: 'half' }))) === 413 && sent < 12,
+    `قُرئ ${sent} مقطعاً ثم توقّف`,
+  );
+  check('ولا مسارَ يقرأ JSON بلا سقف', !srcFiles.some((f) => /request\.json\(\)/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))));
+  check('وطلبٌ من موقعٍ شقيق يُردّ حتى للقراءة', /site === 'cross-site' \|\| site === 'same-site'/.test(readCode('src/lib/api.ts')));
+
+  // ٧) النسخ الاحتياطية
+  check('نسخ القاعدة خارج المستودع', /^\*\.dump$/m.test(read('.gitignore')));
+  check('ولصاحبها وحده', /^umask 077/m.test(read('deploy/backup.sh')) && /^umask 077/m.test(read('backups/backup.sh')));
 
   // ══════════════ النتيجة ══════════════
 

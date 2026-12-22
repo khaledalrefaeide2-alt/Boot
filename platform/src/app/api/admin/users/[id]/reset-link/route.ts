@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { errors, guardMutationRate, jsonError, jsonOk, requireCsrf, requirePermission } from '@/lib/api';
 import { PERMISSIONS, canManageUserWithRole } from '@/lib/auth/rbac';
+import { getAccountScope, scopeCovers } from '@/lib/auth/account-scope';
 import { generateToken, hashToken } from '@/lib/auth/password';
 import { clearLoginLocks } from '@/lib/auth/login-guard';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
@@ -23,11 +24,26 @@ export async function POST(_request: NextRequest, { params }: Params) {
     const { id } = await params;
     const target = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, name: true, email: true, role: true, status: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        accountAccess: true,
+        accountAssignments: { select: { accountId: true } },
+      },
     });
     if (!target) throw errors.notFound('المستخدم غير موجود');
     if (!canManageUserWithRole(actor.role, target.role)) {
       throw errors.forbidden('لا تملك صلاحية إعادة تعيين كلمة مرور هذا المستخدم');
+    }
+
+    // الرابط يفتح حساب صاحبه لمن يحمله — فلا يولّده من نطاقُه أضيق
+    const targetScope =
+      target.accountAccess === 'ALL' ? null : target.accountAssignments.map((row) => row.accountId);
+    if (!scopeCovers(await getAccountScope(), targetScope)) {
+      throw errors.forbidden('نطاق هذا المستخدم أوسع من نطاقك — اطلب الرابط من المالك');
     }
 
     const token = generateToken(32);

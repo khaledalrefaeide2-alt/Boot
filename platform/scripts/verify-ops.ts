@@ -173,7 +173,8 @@ check('المسار يحرسه OPS_VIEW', /requirePermission\(PERMISSIONS\.OPS_V
 check('قسم التشغيل لمن يرى الاستخراج وحده', /operations: can\(user, PERMISSIONS\.EXTRACTION_VIEW\)/.test(route));
 const query = stripComments(read('src/lib/queries/ops.ts'));
 check('الاستعلام يبني شرطه بالنطاق', /buildPostWhere\(filters, scope\)/.test(query));
-check('بلا المنشورات المخفية', /includeHidden: 'false'/.test(query));
+// الاستبعاد افتراضُ `buildPostWhere` — ولا يُلغى إلا بـ`includeHidden` صريح، ولا يُمرَّر هنا
+check('بلا المنشورات المخفية', !/includeHidden/.test(query));
 check('عمليات الاستخراج محصورةٌ بالنطاق', /accountId: \{ in: scope \}/.test(query));
 check('التشغيل لا يُحسب حين لا يُسمح', /options\.operations\s*\?\s*prisma\.extractionRun/.test(query));
 

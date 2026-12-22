@@ -20,19 +20,71 @@ const BCRYPT_ROUNDS = 12;
  */
 export const DUMMY_PASSWORD_HASH = '$2b$12$rZ4gTlgEGQMyx791IpwJ6e5D2YzNmBNzubbGv/fJpDKf0V1odFILe';
 
+/** سقف المنتظرين في طابور التجزئة قبل أن يُردّ القادم */
+const MAX_WAITING = 24;
+
+let hashing = false;
+const waiting: (() => void)[] = [];
+
+export class HashQueueFullError extends Error {
+  constructor() {
+    super('طابور التحقق من كلمات المرور ممتلئ');
+    this.name = 'HashQueueFullError';
+  }
+}
+
+/**
+ * تجزئةٌ واحدة في كلّ لحظة.
+ *
+ * ★ bcryptjs شيفرة JavaScript تعمل في الخيط الذي يخدم الموقع كلّه.
+ *
+ *   كلّ تجزئة ثلث ثانية من هذا الخيط، تُقطَّع كي يتنفّس غيرها. ولكنّ
+ *   أربعين محاولة دخولٍ متوازية تتناوب مقاطعها، فينتظر كلّ طلبٍ آخر دوره
+ *   بين أربعين: قيس فتوقّف الموقع نحو خمس ثوانٍ على الجميع — بلا جلسة ولا
+ *   صلاحية. وواحدةٌ في كلّ لحظة تترك ما بين المقاطع لبقيّة الموقع،
+ *   والإنتاجية نفسها: الخيط واحدٌ في الحالين.
+ *
+ *   والجهاز الموثوق يُقدَّم في الطابور ولا يردّه الامتلاء — فلا يصير
+ *   الطابور نفسه وسيلةً لحجب الموظّفين عن الدخول.
+ */
+async function exclusive<T>(work: () => Promise<T>, priority: boolean): Promise<T> {
+  if (hashing) {
+    if (!priority && waiting.length >= MAX_WAITING) throw new HashQueueFullError();
+    await new Promise<void>((resolve) => {
+      if (priority) waiting.unshift(resolve);
+      else waiting.push(resolve);
+    });
+  }
+  hashing = true;
+  try {
+    return await work();
+  } finally {
+    const next = waiting.shift();
+    // يُسلَّم الدور مباشرةً: `hashing` تبقى true فلا يتسلّل قادمٌ جديد
+    if (next) next();
+    else hashing = false;
+  }
+}
+
 /** تشفير كلمة المرور */
 export async function hashPassword(plain: string): Promise<string> {
-  return bcrypt.hash(plain, BCRYPT_ROUNDS);
+  // لصاحب جلسةٍ أو رمزٍ صالح — فلا يردّه امتلاء الطابور
+  return exclusive(() => bcrypt.hash(plain, BCRYPT_ROUNDS), true);
 }
 
 /** التحقق من كلمة المرور — بزمنٍ واحد وُجد المستخدم أم لم يوجد */
-export async function verifyPassword(plain: string, hash: string | null): Promise<boolean> {
+export async function verifyPassword(
+  plain: string,
+  hash: string | null,
+  options: { priority?: boolean } = {},
+): Promise<boolean> {
+  const priority = options.priority ?? false;
   if (!hash) {
     // مقارنةٌ حقيقية الكلفة حتى لا يكشف الفارق الزمني وجود المستخدم من عدمه
-    await bcrypt.compare(plain, DUMMY_PASSWORD_HASH);
+    await exclusive(() => bcrypt.compare(plain, DUMMY_PASSWORD_HASH), priority);
     return false;
   }
-  return bcrypt.compare(plain, hash);
+  return exclusive(() => bcrypt.compare(plain, hash), priority);
 }
 
 /** توليد رمز عشوائي آمن (للجلسات واستعادة كلمة المرور) */

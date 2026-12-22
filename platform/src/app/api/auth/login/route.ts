@@ -2,15 +2,10 @@ import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
 import { ApiError, errors, jsonError, jsonOk, parseBody, requireTrustedOrigin } from '@/lib/api';
 import { loginSchema } from '@/lib/validation/auth';
-import { verifyPassword } from '@/lib/auth/password';
+import { HashQueueFullError, verifyPassword } from '@/lib/auth/password';
 import { createSession } from '@/lib/auth/session';
 import { loginKeys, rememberDevice, trustedDeviceFor } from '@/lib/auth/login-guard';
-import {
-  checkRateLimit,
-  recordFailedAttempt,
-  resetRateLimit,
-  RATE_LIMITS,
-} from '@/lib/rate-limit';
+import { rateLimit, refundQuota, resetRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { audit, AUDIT_ACTIONS, requestMeta } from '@/lib/audit';
 import { AUTH_MESSAGES } from '@/lib/domain/constants';
 
@@ -35,18 +30,6 @@ export async function POST(request: NextRequest) {
     const meta = await requestMeta();
     const ipKey = loginKeys.ip(meta.ipAddress);
 
-    // العدّادات تحصي المحاولات الفاشلة وحدها، فالقراءة هنا لا تزيدها.
-    // الدخول الناجح لا يستهلك من الحد مهما تكرر.
-    const ipLimit = await checkRateLimit(ipKey, RATE_LIMITS.LOGIN_PER_IP.limit);
-    if (!ipLimit.allowed) {
-      await audit(null, {
-        action: AUDIT_ACTIONS.LOGIN_BLOCKED,
-        entityType: 'auth',
-        summary: 'تجاوز حد المحاولات الفاشلة من العنوان نفسه',
-      });
-      throw errors.tooMany(AUTH_MESSAGES.LOCKED);
-    }
-
     const { email, password } = await parseBody(request, loginSchema);
 
     /*
@@ -61,15 +44,47 @@ export async function POST(request: NextRequest) {
           { key: loginKeys.email(email), ...RATE_LIMITS.LOGIN_PER_EMAIL },
         ];
 
-    for (const rule of rules) {
-      const result = await checkRateLimit(rule.key, rule.limit);
-      if (!result.allowed) throw errors.tooMany(AUTH_MESSAGES.LOCKED);
+    /*
+     * ★ المحاولة تُعدّ قبل التحقّق من الكلمة لا بعده.
+     *
+     *   كان العدّاد يُقرأ أوّلاً ويُزاد عند الفشل، وبينهما تجزئةٌ تأخذ ثلث
+     *   ثانية. فستّون تخميناً متوازياً تقرأ كلّها عدّاداً لم يزد بعد،
+     *   فيمرّ منها أكثر من الحدّ. والحدّ الذي يُتجاوز بإرسال الطلبات معاً
+     *   ليس حدّاً.
+     *
+     *   ويبقى «الفشل وحده يُحسب»: الدخول الناجح يمسح العدّادات أدناه.
+     */
+    const ipLimit = await rateLimit(
+      ipKey,
+      RATE_LIMITS.LOGIN_PER_IP.limit,
+      RATE_LIMITS.LOGIN_PER_IP.window,
+    );
+    if (!ipLimit.allowed) {
+      /*
+       * الحجب يُسجَّل مرّةً لكلّ نافذة. وكان يُسجَّل مع كلّ طلبٍ محجوب:
+       * مئتا طلبٍ كتبت مئتي صفّ — وبلا جلسة، وبلا حدّ. فمن شاء ملأ القرص
+       * وأغرق في السجلّ أثرَ ما يفعله.
+       */
+      if (ipLimit.firstBlock) {
+        await audit(null, {
+          action: AUDIT_ACTIONS.LOGIN_BLOCKED,
+          entityType: 'auth',
+          summary: 'تجاوز حد المحاولات الفاشلة من العنوان نفسه',
+        });
+      }
+      throw errors.tooMany(AUTH_MESSAGES.LOCKED);
     }
-
-    const recordFailure = async () => {
-      await recordFailedAttempt(ipKey, RATE_LIMITS.LOGIN_PER_IP.window);
-      for (const rule of rules) await recordFailedAttempt(rule.key, rule.window);
-    };
+    for (const rule of rules) {
+      const result = await rateLimit(rule.key, rule.limit, rule.window);
+      if (!result.allowed) {
+        /*
+         * المحجوب على بريدٍ لا يُحسب على العنوان: لم تُجرَّب له كلمة. وإلا
+         * حجب موظّفٌ يكرّر كلمةً نسيها مكتباً كاملاً يخرج بعنوانٍ واحد.
+         */
+        await refundQuota(ipKey, 1);
+        throw errors.tooMany(AUTH_MESSAGES.LOCKED);
+      }
+    }
 
     const user = await prisma.user.findUnique({
       where: { email },
@@ -87,7 +102,9 @@ export async function POST(request: NextRequest) {
     });
 
     // مقارنة تُنفَّذ دائماً حتى لا يكشف الفارق الزمني وجود الحساب
-    const passwordValid = await verifyPassword(password, user?.passwordHash ?? null);
+    const passwordValid = await verifyPassword(password, user?.passwordHash ?? null, {
+      priority: Boolean(deviceId),
+    });
 
     /*
      * ★ القفل يُفحص قبل أن يُقال شيءٌ عن كلمة المرور.
@@ -100,7 +117,6 @@ export async function POST(request: NextRequest) {
      */
     const lockActive = Boolean(user?.lockedUntil && user.lockedUntil.getTime() > Date.now());
     if (user && lockActive && !deviceId) {
-      if (!passwordValid) await recordFailure();
       await audit(
         { id: user.id, email: user.email, role: user.role },
         {
@@ -114,9 +130,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (!user || !passwordValid) {
-      // الزيادة تحدث عند الفشل فقط، وعلى كل المفاتيح الفاعلة معاً
-      await recordFailure();
-
       if (user) {
         // إذا انتهت مدة إيقاف سابقة نبدأ عدّاً جديداً، وإلا بقي الحساب
         // محجوباً إلى الأبد لأن العدّاد يظل فوق الحد بعد انقضاء المدة
@@ -209,6 +222,9 @@ export async function POST(request: NextRequest) {
       user: { id: user.id, name: user.name, role: user.role },
     });
   } catch (error) {
+    if (error instanceof HashQueueFullError) {
+      return jsonError(new ApiError(503, 'الخادم مشغول بطلبات دخول كثيرة، حاول بعد لحظات'));
+    }
     return jsonError(error);
   }
 }

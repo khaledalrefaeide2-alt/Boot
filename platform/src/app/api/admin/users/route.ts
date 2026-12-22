@@ -11,6 +11,7 @@ import {
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS, assignableRoles } from '@/lib/auth/rbac';
+import { getAccountScope } from '@/lib/auth/account-scope';
 import { createUserSchema, listUsersSchema } from '@/lib/validation/users';
 import { hashPassword } from '@/lib/auth/password';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
@@ -84,8 +85,17 @@ export async function POST(request: NextRequest) {
     const existing = await prisma.user.findUnique({ where: { email: input.email } });
     if (existing) throw errors.conflict('البريد الإلكتروني مسجل مسبقاً');
 
+    // من يُنشئه مقيَّدٌ يولد بنطاق منشئه لا بكلّ الحسابات — انظر scopeCovers
+    const actorScope = await getAccountScope();
+
     const user = await prisma.user.create({
       data: {
+        ...(actorScope === null
+          ? {}
+          : {
+              accountAccess: 'ASSIGNED' as const,
+              accountAssignments: { create: actorScope.map((accountId) => ({ accountId })) },
+            }),
         email: input.email,
         name: input.name,
         passwordHash: await hashPassword(input.password),

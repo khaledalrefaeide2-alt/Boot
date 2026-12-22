@@ -5,6 +5,8 @@ export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   retryAfterSeconds: number;
+  /** أوّل طلبٍ يتجاوز الحدّ في هذه النافذة — ليُسجَّل الحجب مرّة لا ألفاً */
+  firstBlock?: boolean;
 }
 
 /** ذاكرة احتياطية داخل العملية إذا تعذّر الوصول إلى Redis */
@@ -34,32 +36,6 @@ function memoryIncrement(key: string, windowSeconds: number): void {
   bucket.count += 1;
 }
 
-/**
- * قراءة العدّاد دون زيادته.
- *
- * الفصل بين القراءة والزيادة مقصود: الحد يجب أن يحسب المحاولات الفاشلة وحدها.
- * لو زاد العدّاد مع كل طلب لاستهلك الدخول الناجح نفسه من الحد، ولانحجب
- * المستخدم النظامي بمجرد استخدامه العادي للنظام.
- */
-export async function checkRateLimit(
-  key: string,
-  limit: number,
-): Promise<RateLimitResult> {
-  const redis = getRedis();
-  const redisKey = `rl:${key}`;
-  try {
-    const raw = await redis.get(redisKey);
-    const count = raw ? Number.parseInt(raw, 10) : 0;
-    if (count < limit) {
-      return { allowed: true, remaining: limit - count, retryAfterSeconds: 0 };
-    }
-    const ttl = await redis.ttl(redisKey);
-    return { allowed: false, remaining: 0, retryAfterSeconds: ttl > 0 ? ttl : 0 };
-  } catch {
-    return memoryPeek(key, limit);
-  }
-}
-
 /*
  * الزيادة والمهلة جملةٌ واحدة على الخادم.
  *
@@ -85,15 +61,6 @@ async function incrementWithTtl(redisKey: string, windowSeconds: number): Promis
   return Number(result);
 }
 
-/** تسجيل محاولة فاشلة — هذه وحدها ما يزيد العدّاد */
-export async function recordFailedAttempt(key: string, windowSeconds: number): Promise<void> {
-  try {
-    await incrementWithTtl(`rl:${key}`, windowSeconds);
-  } catch {
-    memoryIncrement(key, windowSeconds);
-  }
-}
-
 /**
  * فحص وزيادة معاً — للعمليات التي يُحسب فيها كل طلب، مثل حد العمليات
  * المغيّرة وحد التصدير، حيث الطلب نفسه هو المورد المستهلك لا فشله.
@@ -111,10 +78,75 @@ export async function rateLimit(
       allowed: count <= limit,
       remaining: Math.max(0, limit - count),
       retryAfterSeconds: ttl > 0 ? ttl : 0,
+      firstBlock: count === limit + 1,
     };
   } catch {
     memoryIncrement(key, windowSeconds);
-    return memoryPeek(key, limit);
+    const count = memoryBuckets.get(key)?.count ?? 1;
+    return {
+      ...memoryPeek(key, limit),
+      // الطلب نفسه محسوبٌ قبل السؤال، فالمساواة بالحدّ تعني «آخر المسموح»
+      allowed: count <= limit,
+      firstBlock: count === limit + 1,
+    };
+  }
+}
+
+/* حجزُ عددٍ دفعةً واحدة: كلُّه أو لا شيء، والقرار والزيادة جملةٌ واحدة */
+const RESERVE = `
+local used = tonumber(redis.call('GET', KEYS[1]) or '0')
+local amount = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+if used + amount > limit then return {0, math.max(0, limit - used)} end
+redis.call('INCRBY', KEYS[1], amount)
+if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
+return {1, limit - used - amount}
+`;
+
+/**
+ * حجزُ حصّةٍ قبل العمل — للتشغيل الجماعي.
+ *
+ * كان المتبقّي يُقرأ ثمّ يُزاد العدّاد عمليةً عملية بعد كلّ إنشاء، فدفعتان
+ * متزامنتان تقرآن المتبقّي نفسه وتنفقانه مرّتين — وكلّ عملية رصيدٌ يُدفع.
+ */
+export async function reserveQuota(
+  key: string,
+  amount: number,
+  limit: number,
+  windowSeconds: number,
+): Promise<{ allowed: boolean; remaining: number }> {
+  try {
+    const [ok, remaining] = (await getRedis().eval(
+      RESERVE,
+      1,
+      `rl:${key}`,
+      String(amount),
+      String(limit),
+      String(windowSeconds),
+    )) as [number, number];
+    return { allowed: ok === 1, remaining };
+  } catch {
+    const used = limit - memoryPeek(key, limit).remaining;
+    if (used + amount > limit) return { allowed: false, remaining: Math.max(0, limit - used) };
+    for (let i = 0; i < amount; i += 1) memoryIncrement(key, windowSeconds);
+    return { allowed: true, remaining: limit - used - amount };
+  }
+}
+
+/** ردُّ ما حُجز ولم يُستعمل */
+export async function refundQuota(key: string, amount: number): Promise<void> {
+  if (amount <= 0) return;
+  const bucket = memoryBuckets.get(key);
+  if (bucket) bucket.count = Math.max(0, bucket.count - amount);
+  try {
+    await getRedis().eval(
+      "if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECRBY', KEYS[1], ARGV[1]) end return 0",
+      1,
+      `rl:${key}`,
+      String(amount),
+    );
+  } catch {
+    // الذاكرة رُدّت أعلاه
   }
 }
 

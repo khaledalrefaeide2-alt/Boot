@@ -8,11 +8,40 @@ import { resetRateLimit, resetRateLimitPrefix } from '@/lib/rate-limit';
 /** مدة ثقة الجهاز — سنة، وتتجدّد مع كلّ دخولٍ ناجح منه */
 const DEVICE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
+/**
+ * العنوان كما يُحسب عليه الحدّ.
+ *
+ * ★ في IPv6 يملك المشترك الواحد شبكةً كاملة (`/64`) لا عنواناً.
+ *
+ *   فهي 2^64 عنواناً يبدّل بينها كلّ طلب بلا كلفة، وكلّ حدٍّ «لكلّ عنوان»
+ *   لا يبلغه أبداً. فيُحسب على الشبكة: أوّل أربع مجموعات. وعنوان IPv4
+ *   المكتوب بصيغة IPv6 (`::ffff:1.2.3.4`) يعود إلى أصله.
+ *
+ * دالّة خالصة — تُفحص في `verify:hardening`.
+ */
+export function rateLimitAddress(ip: string | null): string {
+  if (!ip) return 'unknown';
+  const value = ip.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0] ?? '';
+  const mapped = value.match(/^(?:0*:)*:?(?:ffff:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped?.[1]) return mapped[1];
+  if (!value.includes(':')) return value;
+
+  const [head = '', tail] = value.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const gap = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  const groups = [...left, ...Array<string>(gap).fill('0'), ...right];
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+
 /** مفاتيح عدّادات الدخول — في موضعٍ واحد يقرؤه الدخول ومن يرفع الحجب */
 export const loginKeys = {
-  ip: (ip: string | null) => `login:ip:${ip ?? 'unknown'}`,
+  ip: (ip: string | null) => `login:ip:${rateLimitAddress(ip)}`,
   email: (email: string) => `login:email:${email}`,
-  emailIp: (email: string, ip: string | null) => `login:email-ip:${email}:${ip ?? 'unknown'}`,
+  emailIp: (email: string, ip: string | null) => `login:email-ip:${email}:${rateLimitAddress(ip)}`,
   emailIpPrefix: (email: string) => `login:email-ip:${email}:`,
   device: (deviceId: string) => `login:device:${deviceId}`,
 };

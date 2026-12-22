@@ -5,6 +5,7 @@ import { Activity, UserPlus, Users } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth/session';
 import { can, PERMISSIONS } from '@/lib/auth/rbac';
+import { getAccountScope } from '@/lib/auth/account-scope';
 import { isApifyConfigured } from '@/lib/apify/client';
 import { isRedisReady } from '@/lib/redis';
 import { PageHeader } from '@/components/layout/page-header';
@@ -28,6 +29,10 @@ export default async function AdminHomePage() {
   // الحارس في الخادم لا في قائمة التنقّل: إخفاء الرابط يُخفي الباب ولا يُغلقه
   if (!can(user, PERMISSIONS.ADMIN_ACCESS)) notFound();
 
+  // الأرقام و«آخر العمليات» محصورةٌ بالنطاق: عناوينها أسماء حسابات
+  const scope = await getAccountScope();
+  const byAccount = scope === null ? {} : { accountId: { in: scope } };
+
   const [
     postsCount,
     accountsCount,
@@ -39,19 +44,25 @@ export default async function AdminHomePage() {
     recentRuns,
     redisReady,
   ] = await Promise.all([
-    prisma.post.count({ where: { isHidden: false } }),
-    prisma.account.count({ where: { status: 'ACTIVE' } }),
+    prisma.post.count({ where: { isHidden: false, ...byAccount } }),
+    prisma.account.count({
+      where: { status: 'ACTIVE', ...(scope === null ? {} : { id: { in: scope } }) },
+    }),
     prisma.platform.count({ where: { status: 'ACTIVE' } }),
     prisma.user.count(),
     prisma.user.count({ where: { status: 'PENDING' } }),
-    prisma.extractionRun.count({ where: { status: { in: ['PENDING', 'RUNNING'] } } }),
+    prisma.extractionRun.count({
+      where: { status: { in: ['PENDING', 'RUNNING'] }, ...byAccount },
+    }),
     prisma.extractionRun.count({
       where: {
         status: 'FAILED',
+        ...byAccount,
         createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
       },
     }),
     prisma.extractionRun.findMany({
+      where: byAccount,
       orderBy: { createdAt: 'desc' },
       take: 8,
       select: {

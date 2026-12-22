@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONTENT_LABELS } from '@/lib/domain/constants';
 import { paginationSchema, RANGE_VALUES } from './common';
 
 /** فلاتر المنشورات — مشتركة بين العرض والتصدير والإحصاءات */
@@ -38,7 +39,12 @@ export const postFiltersSchema = z.object({
    * نصّاً في ثلاثة ملفّات يجعل وسماً جديداً يُقبل في شاشةٍ ويُردّ في
    * أخرى. والقيمة المجهولة تُرجع فراغاً لا خطأً — وهو الصواب لفلتر.
    */
-  label: z.string().trim().max(64).optional(),
+  // قيمةٌ خارج القائمة كانت تبلغ القاعدة فيُردّ 500 ويُطبع الاستعلام كلّه في السجلّ
+  label: z
+    .string()
+    .trim()
+    .refine((value) => value in CONTENT_LABELS, 'وسم غير معروف')
+    .optional(),
   /**
    * أدنى درجة خطورة — «أرني كلّ ما خطورته ٤ فأعلى».
    *
@@ -58,10 +64,24 @@ export const postFiltersSchema = z.object({
   range: z.enum(RANGE_VALUES).default('30d'),
   from: z.string().trim().max(40).optional(),
   to: z.string().trim().max(40).optional(),
-  includeHidden: z.enum(['true', 'false']).default('false'),
+  /*
+   * ولا `includeHidden` هنا عمداً — انظر `listPostsSchema`.
+   *
+   * ★ كان هنا، فورثه أحد عشر مساراً، ومسارٌ واحد يفحص صلاحيته.
+   *
+   *   `/api/posts` وحده كان يردّه لمن لا يملك المراجعة. أمّا التصدير
+   *   والإحصاءات والكيانات والأحداث فتمرّر الفلاتر كما جاءت: مستخدمٌ
+   *   عادي يضيف `?includeHidden=true` إلى رابط التصدير فيخرج له ملفّ
+   *   Excel بكلّ منشورٍ أخفاه المراجعون، بنصّه كاملاً.
+   *
+   *   والإصلاح نزعُه من المخطّط المشترك لا إضافةُ أحد عشر فحصاً: zod
+   *   يُسقط ما لا يعرفه، فمسارٌ جديد يستعمل هذه الفلاتر آمنٌ من أوّل يوم.
+   */
 });
 
 export const listPostsSchema = postFiltersSchema.extend(paginationSchema.shape).extend({
+  /** للمراجعة وحدها — والمسار يردّه إلى false لمن لا يملك POSTS_REVIEW */
+  includeHidden: z.enum(['true', 'false']).default('false'),
   sort: z
     .enum(['publishedAt', 'engagementTotal', 'likes', 'comments', 'shares', 'views'])
     .default('publishedAt'),

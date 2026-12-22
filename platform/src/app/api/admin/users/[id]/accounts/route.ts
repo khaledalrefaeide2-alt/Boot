@@ -11,6 +11,7 @@ import {
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS, canManageUserWithRole } from '@/lib/auth/rbac';
+import { getAccountScope, scopeCovers } from '@/lib/auth/account-scope';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 
 type Params = { params: Promise<{ id: string }> };
@@ -36,6 +37,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     await requirePermission(PERMISSIONS.USERS_VIEW);
     const { id } = await params;
 
+    const scope = await getAccountScope();
     const [user, accounts] = await Promise.all([
       prisma.user.findUnique({
         where: { id },
@@ -48,6 +50,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
         },
       }),
       prisma.account.findMany({
+        where: scope === null ? {} : { id: { in: scope } },
         orderBy: [{ status: 'asc' }, { name: 'asc' }],
         select: {
           id: true,
@@ -105,6 +108,18 @@ export async function PUT(request: NextRequest, { params }: Params) {
     }
 
     const accountIds = input.accountAccess === 'ASSIGNED' ? [...new Set(input.accountIds)] : [];
+
+    /*
+     * لا يمنح أحدٌ ما لا يراه، ولا يعدّل نطاقَ من يرى أكثر منه — وإلا
+     * سقط من نطاق ذاك ما لا يظهر للمنفّذ أصلاً.
+     */
+    const actorScope = await getAccountScope();
+    const targetScope =
+      target.accountAccess === 'ALL' ? null : target.accountAssignments.map((row) => row.accountId);
+    const requestedScope = input.accountAccess === 'ALL' ? null : accountIds;
+    if (!scopeCovers(actorScope, requestedScope) || !scopeCovers(actorScope, targetScope)) {
+      throw errors.forbidden('لا يمكنك منح نطاقٍ أوسع من نطاقك أو تعديله');
+    }
 
     if (accountIds.length > 0) {
       const found = await prisma.account.count({ where: { id: { in: accountIds } } });

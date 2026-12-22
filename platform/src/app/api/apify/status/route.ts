@@ -3,6 +3,7 @@ import { PERMISSIONS } from '@/lib/auth/rbac';
 import { isApifyConfigured, verifyApifyToken } from '@/lib/apify/client';
 import { getQueueHealth } from '@/lib/queue';
 import { prisma } from '@/lib/db';
+import { getAccountScope } from '@/lib/auth/account-scope';
 
 /**
  * حالة التكاملات — تُستخدم في لوحة الإدارة.
@@ -12,10 +13,17 @@ export async function GET() {
   try {
     await requirePermission(PERMISSIONS.EXTRACTION_VIEW);
 
+    const scope = await getAccountScope();
+
     const [apify, queue, activeRuns] = await Promise.all([
       isApifyConfigured() ? verifyApifyToken() : Promise.resolve({ ok: false, message: 'رمز النظام غير معرّف في متغيرات البيئة' }),
       getQueueHealth(),
-      prisma.extractionRun.count({ where: { status: { in: ['PENDING', 'RUNNING'] } } }),
+      prisma.extractionRun.count({
+        where: {
+          status: { in: ['PENDING', 'RUNNING'] },
+          ...(scope === null ? {} : { accountId: { in: scope } }),
+        },
+      }),
     ]);
 
     return jsonOk({

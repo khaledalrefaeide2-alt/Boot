@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth/session';
 import { can, PERMISSIONS } from '@/lib/auth/rbac';
+import { getAccountScope, scopeAllows } from '@/lib/auth/account-scope';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Badge, StatusDot } from '@/components/ui/badge';
@@ -51,6 +52,14 @@ export default async function ExtractionDetailPage({
   });
 
   if (!run) notFound();
+  /*
+   * ★ المسار كان يفحص النطاق والصفحة لا تفحصه.
+   *
+   *   الصفحة تقرأ القاعدة مباشرةً ولا تمرّ بـ`/api/extractions/[id]`، فكان
+   *   المشرف المقيَّد بحسابات بعينها يفتح تفاصيل أيّ عملية بمعرّفها: اسم
+   *   الحساب ورابطه ومُدخلاته ورسالة خطئه. وخارج النطاق كغير الموجود.
+   */
+  if (!scopeAllows(await getAccountScope(), run.accountId)) notFound();
 
   const errorDetails = run.errorDetails as
     | { importFailures?: string[]; mappingFailures?: string[] }

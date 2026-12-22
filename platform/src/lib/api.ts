@@ -1,4 +1,5 @@
 import 'server-only';
+import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { ZodError, type ZodType } from 'zod';
 import { getSession, verifyCsrf, verifyRequestOrigin, type SessionUser } from '@/lib/auth/session';
@@ -64,6 +65,27 @@ export function jsonError(error: unknown): NextResponse {
 }
 
 /**
+ * المسارات لصفحات المنصة وحدها — حتى مسارات القراءة.
+ *
+ * ★ `SameSite=Lax` لا يحمي من الجار على نطاقٍ مشترك.
+ *
+ *   `srvXXXX.hstgr.cloud` «من الموقع نفسه» في عين المتصفّح، فصفحةٌ عليه
+ *   تضع `<img src="https://<المنصة>/api/reports/export">` فيُرسل متصفّح
+ *   الموظّف كوكيزه معها: تصديرٌ كامل يُبنى في الخادم، وحصّة الموظّف
+ *   تُستنفد، والجار يقيس زمن الردّ فيستنتج منه.
+ *
+ *   والمتصفّح يقول من أين جاء الطلب في `Sec-Fetch-Site`، ولا تستطيع صفحةٌ
+ *   تزويرها. فما جاء من موقعٍ آخر أو شقيقٍ يُردّ. و`none` (رابطٌ كُتب في
+ *   الشريط) و`same-origin` يمرّان، ومن لا يرسلها ليس متصفّحاً حديثاً.
+ */
+async function requireOwnPages(): Promise<void> {
+  const site = (await headers()).get('sec-fetch-site');
+  if (site === 'cross-site' || site === 'same-site') {
+    throw new ApiError(403, 'مصدر الطلب غير موثوق');
+  }
+}
+
+/**
  * يتطلب جلسة فعّالة.
  *
  * ★ وكلمة مرورٍ غير مؤقتة — إلا لمسارات تغييرها.
@@ -78,6 +100,7 @@ export function jsonError(error: unknown): NextResponse {
 export async function requireAuth(
   options: { allowPendingPasswordChange?: boolean } = {},
 ): Promise<SessionUser> {
+  await requireOwnPages();
   const user = await getSession();
   if (!user) throw errors.unauthorized();
   if (user.mustChangePassword && !options.allowPendingPasswordChange) {
@@ -127,11 +150,46 @@ export async function guardMutationRate(userId: string): Promise<void> {
   if (!result.allowed) throw errors.tooMany();
 }
 
+/** أكبر جسم JSON مقبول — أكبرُ ما ترسله الشاشات بضع عشرات من الكيلوبايت */
+const MAX_JSON_BYTES = 1024 * 1024;
+
+/**
+ * قراءة الجسم بسقف.
+ *
+ * ★ `request.json()` يقرأ ما يصله كلّه ثمّ يحلّله، بلا سقف.
+ *
+ *   ومسارات ما قبل الدخول تستعملها: ثمانية عشر ميغابايت بلا جلسة كانت
+ *   تُقرأ وتُحلَّل، والتحليل يوقف الخيط الذي يخدم الجميع. فيُعدّ ما يصل
+ *   ويُقطع عند السقف — والترويسة تُفحص أوّلاً ولا يُكتفى بها، فالطلب
+ *   المجزّأ لا يحملها.
+ */
+async function readBoundedText(request: Request): Promise<string> {
+  const tooLarge = () => new ApiError(413, 'حجم الطلب أكبر من المسموح');
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_JSON_BYTES) throw tooLarge();
+  if (!request.body) return '';
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_JSON_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 /** قراءة جسم الطلب والتحقق منه عبر Zod */
 export async function parseBody<T>(request: Request, schema: ZodType<T>): Promise<T> {
+  const text = await readBoundedText(request);
   let raw: unknown;
   try {
-    raw = await request.json();
+    raw = JSON.parse(text);
   } catch {
     throw errors.badRequest('تعذّر قراءة بيانات الطلب');
   }

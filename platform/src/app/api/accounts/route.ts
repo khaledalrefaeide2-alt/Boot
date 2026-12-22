@@ -11,6 +11,7 @@ import {
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
+import { assertActorAllowed } from '@/lib/apify/actor-policy';
 import { createAccountSchema, listAccountsSchema } from '@/lib/validation/sources';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 import type { Prisma } from '@/generated/prisma';
@@ -107,6 +108,7 @@ export async function POST(request: NextRequest) {
       select: { id: true, name: true },
     });
     if (!platform) throw errors.badRequest('المنصة المحددة غير موجودة');
+    await assertActorAllowed(actor, input.actorIdOverride);
 
     const duplicate = await prisma.account.findUnique({
       where: { platformId_url: { platformId: input.platformId, url: input.url } },

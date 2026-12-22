@@ -72,7 +72,6 @@ export async function getOpsDashboard(
     range: query.range,
     platformId: query.platformId,
     groupId: query.groupId,
-    includeHidden: 'false' as const,
   };
   const where = buildPostWhere(filters, scope);
   const { from: rangeFrom, to: rangeTo } = resolveDateRange({ range: query.range });

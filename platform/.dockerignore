@@ -21,8 +21,7 @@ next-env.d.ts
 *.log
 npm-debug.log*
 exports
-backups/*.dump
-backups/*.sql
+backups
 
 # بيانات المستودع وأدوات التطوير
 .git

@@ -17,6 +17,12 @@ next-env.d.ts
 .DS_Store
 exports/
 
+# نسخ القاعدة — فيها بصمات كلمات المرور وكلّ البيانات. `git add .` على الخادم
+# كان يكفي لرفعها إلى المستودع
+backups/*
+!backups/backup.sh
+*.dump
+
 # لقطة Redis إن شُغّل خارج Docker في مجلد المشروع
 dump.rdb
 

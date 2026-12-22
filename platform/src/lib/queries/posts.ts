@@ -21,7 +21,8 @@ function toArray(value: string | string[] | undefined): string[] {
  * تسريباً صامتاً؛ وبكونه إلزامياً يصير خطأ تصريف يظهر قبل التشغيل.
  */
 export function buildPostWhere(
-  filters: PostFilters,
+  /* `includeHidden` يمرّره من فحص صلاحيته بنفسه — وليس في الفلاتر المشتركة */
+  filters: PostFilters & { includeHidden?: 'true' | 'false' },
   scope: AccountScope,
 ): Prisma.PostWhereInput {
   const { from, to } = resolveDateRange({

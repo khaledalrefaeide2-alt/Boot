@@ -5,7 +5,7 @@ import { resetPasswordSchema } from '@/lib/validation/auth';
 import { hashPassword, hashToken } from '@/lib/auth/password';
 import { revokeAllSessions } from '@/lib/auth/session';
 import { rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { clearLoginLocks } from '@/lib/auth/login-guard';
+import { clearLoginLocks, rateLimitAddress } from '@/lib/auth/login-guard';
 import { audit, AUDIT_ACTIONS, requestMeta } from '@/lib/audit';
 
 export async function POST(request: NextRequest) {
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     await requireTrustedOrigin();
     const meta = await requestMeta();
     const limit = await rateLimit(
-      `reset-submit:${meta.ipAddress ?? 'unknown'}`,
+      `reset-submit:${rateLimitAddress(meta.ipAddress)}`,
       RATE_LIMITS.PASSWORD_RESET.limit,
       RATE_LIMITS.PASSWORD_RESET.window,
     );
@@ -38,26 +38,41 @@ export async function POST(request: NextRequest) {
       throw errors.forbidden('حسابك معطل');
     }
 
-    await prisma.$transaction([
-      prisma.user.update({
+    const passwordHash = await hashPassword(password);
+
+    /*
+     * ★ الرمز يُحجز بشرطٍ في القاعدة، لا بقراءةٍ سبقت.
+     *
+     *   كان يُقرأ «غير مستعمل» ثمّ يُكتب «استُعمل» بعد تجزئةٍ تأخذ ثلث
+     *   ثانية. فأربعة طلباتٍ متوازية بالرمز نفسه نجحت كلّها، وآخرها غلب:
+     *   من سُرّب إليه الرابط يسابق صاحبه فيضع كلمته هو، وصاحبه يرى «نجح».
+     *
+     *   و`updateMany` بشرط `usedAt: null` يجعل القاعدة هي الحَكَم: واحدٌ
+     *   فقط يُحدّث الصفّ، والباقون يجدون العدد صفراً.
+     */
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) {
+        throw errors.badRequest('رابط الاستعادة غير صالح أو منتهي الصلاحية');
+      }
+      await tx.user.update({
         where: { id: record.user.id },
         data: {
-          passwordHash: await hashPassword(password),
+          passwordHash,
           failedLoginCount: 0,
           lockedUntil: null,
           mustChangePassword: false,
         },
-      }),
-      prisma.passwordResetToken.update({
-        where: { id: record.id },
-        data: { usedAt: new Date() },
-      }),
+      });
       // إبطال كل الرموز الأخرى للمستخدم نفسه
-      prisma.passwordResetToken.updateMany({
+      await tx.passwordResetToken.updateMany({
         where: { userId: record.user.id, usedAt: null },
         data: { usedAt: new Date() },
-      }),
-    ]);
+      });
+    });
 
     // كل الجلسات القديمة تُبطل بعد تغيير كلمة المرور
     await revokeAllSessions(record.user.id);

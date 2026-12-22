@@ -54,7 +54,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
   const scope = await getAccountScope();
   // الحساب خارج النطاق يُعامل كغير موجود
   if (!scopeAllows(scope, account.id)) notFound();
-  const filters = { accountId: id, range: 'all' as const, includeHidden: 'false' as const };
+  const filters = { accountId: id, range: 'all' as const };
 
   const [stats, series, recentPosts, recentRuns] = await Promise.all([
     getOverviewStats(filters, scope),
