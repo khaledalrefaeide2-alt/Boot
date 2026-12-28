@@ -36,6 +36,7 @@ import {
 } from '@/lib/assistant/config';
 import { buildUserPrompt, deriveTitle, SYSTEM_PROMPT } from '@/lib/assistant/prompts';
 import type { AnswerMetadata, ChatMessage } from '@/lib/assistant/types';
+import type { LinkCollection } from '@/lib/domain/link-collection';
 
 /*
  * إرسال سؤال إلى المساعد.
@@ -257,6 +258,15 @@ export async function POST(request: NextRequest) {
 
           send('meta', { conversationId, created: conversation.created });
 
+          const onLinks = (collection: LinkCollection) => {
+            const shown = metadata.links ?? [];
+            // النموذج قد يعيد النداء نفسه — وبطاقتان متطابقتان تُقرآن نتيجتين
+            const key = JSON.stringify(collection);
+            if (shown.some((item) => JSON.stringify(item) === key)) return;
+            metadata.links = [...shown, collection];
+            send('links', collection);
+          };
+
           let full = '';
           try {
             if (agent) {
@@ -270,7 +280,7 @@ export async function POST(request: NextRequest) {
               for await (const event of runAssistantAgent(messages, {
                 webSearch,
                 tools: ASSISTANT_TOOLS,
-                runTool: (name, args) => runTool(name, args, { scope, userId: actor.id }),
+                runTool: (name, args) => runTool(name, args, { scope, userId: actor.id, onLinks }),
               })) {
                 if (event.kind === 'delta') {
                   full += event.text;

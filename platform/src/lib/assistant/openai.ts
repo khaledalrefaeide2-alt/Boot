@@ -333,6 +333,7 @@ const TOOL_STATUS: Record<string, string> = {
   list_accounts: 'يقرأ قائمة الحسابات…',
   get_stats: 'يحسب الأرقام من قاعدتك…',
   search_posts: 'يبحث في منشوراتك…',
+  collect_links: 'يجمع الروابط…',
   get_post: 'يقرأ منشوراً كاملاً…',
   top_entities: 'يعدّ من ذُكر في منشوراتك…',
   top_stories: 'يجمع المنشورات في أحداث…',

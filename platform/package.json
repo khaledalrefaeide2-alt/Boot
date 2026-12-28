@@ -51,6 +51,7 @@
     "verify:memory": "tsx scripts/verify-memory.ts",
     "verify:labels": "tsx --conditions=react-server scripts/verify-labels.ts",
     "verify:classify": "tsx --conditions=react-server scripts/verify-classify.ts",
+    "verify:links": "tsx --conditions=react-server scripts/verify-links.ts",
     "verify:schedule": "tsx --conditions=react-server scripts/verify-schedule.ts",
     "verify:queue": "tsx --conditions=react-server scripts/verify-queue.ts",
     "verify:security": "tsx --conditions=react-server scripts/verify-security.ts",

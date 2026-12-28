@@ -6,6 +6,8 @@ import { entityKey } from '@/lib/analysis/entities';
 import { rankEntities } from '@/lib/queries/entities';
 import { rankStories } from '@/lib/queries/stories';
 import { postSearchWhere } from '@/lib/queries/posts';
+import type { LinkCollection } from '@/lib/domain/link-collection';
+import { collectLinks, type CollectLinksArgs } from './links';
 
 /*
  * أدوات المساعد — استعلاماته الخاصة على القاعدة.
@@ -47,6 +49,8 @@ export interface ToolContext {
    * تعليمات مستخدمٍ آخر — تسريبٌ ينتظر صياغةً ذكيّة.
    */
   userId: string;
+  /** بطاقة روابط تُعرض تحت الجواب — تذهب إلى الشاشة لا إلى النموذج */
+  onLinks?: (collection: LinkCollection) => void;
 }
 
 /** نطاق زمني من نصّين — والافتراض آخر ثلاثين يوماً */
@@ -624,6 +628,40 @@ export const ASSISTANT_TOOLS = [
   },
   {
     type: 'function' as const,
+    name: 'collect_links',
+    description:
+      'يجمع روابط كل المنشورات المطابقة لكلمة أو عبارة أو هاشتاغ وما يشابهها، بلا سقف الخمسين، ويعرضها للمستخدم في بطاقة تحت الجواب (نسخ الكل وExcel). استعملها كلّما طلب روابط أو «كل» المنشورات عن شيء، لا search_posts.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        terms: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'ما طلبه المستخدم بلفظه، كل كلمة أو عبارة أو هاشتاغ عنصراً. يكفي أن يطابق المنشور واحداً منها.',
+        },
+        similar: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'حتى ٦ ألفاظ مشابهة يُرجَّح ورودها في منشور عن الموضوع نفسه: صيغة إملائية أخرى، أو مرادف، أو هاشتاغ شائع بلا شرطة سفلية. لا ألفاظ عامّة مثل «سوريا» أو «اليوم». اتركها فارغة إن طلب المستخدم اللفظ نفسه فقط. والهمزة والتاء المربوطة و«ال» والجمع مغطّاة أصلاً.',
+        },
+        mustInclude: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'حتى ٣ ألفاظ يجب أن ترد كلّها أيضاً، كاسم مدينة حين يُطلب «الكهرباء في حلب».',
+        },
+        from: { type: 'string', description: 'YYYY-MM-DD — بلا from وto يشمل كل ما في القاعدة' },
+        to: { type: 'string', description: 'YYYY-MM-DD' },
+        accountIds: { type: 'array', items: { type: 'string' } },
+        platformCode: { type: 'string' },
+        sentiment: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'NEUTRAL', 'UNKNOWN'] },
+      },
+      required: ['terms'],
+    },
+  },
+  {
+    type: 'function' as const,
     name: 'get_post',
     description: 'النصّ الكامل لمنشور واحد بمعرّفه، مع تحليله وتفاعله.',
     parameters: {
@@ -775,6 +813,8 @@ export async function runTool(
         return await getStats(ctx, args as Parameters<typeof getStats>[1]);
       case 'search_posts':
         return await searchPosts(ctx, args as Parameters<typeof searchPosts>[1]);
+      case 'collect_links':
+        return await collectLinks(ctx.scope, args as CollectLinksArgs, ctx.onLinks);
       case 'get_post':
         return await getPost(ctx, args as { postId: string });
       case 'top_entities':

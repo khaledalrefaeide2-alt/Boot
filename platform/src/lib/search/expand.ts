@@ -112,9 +112,14 @@ export interface ExpansionResult {
  *
  * مطبَّعٌ لا خام: «الكهرباء» و«الكهربا» و«الكهرباءُ» سؤالٌ واحد، وحفظُ
  * ثلاث نسخ له يدفع ثمن النموذج ثلاث مرّات لجواب واحد.
+ *
+ * ★ ومن المجموعات لا من السطر: الإضافات محفوظةٌ مجموعةً مجموعة، والتطبيع
+ *   يمحو `|` والناقص والتنصيص — فـ«كهرباء|مياه» و«كهرباء مياه» يصيران
+ *   سطراً واحداً، وتُقرأ إضافاتُ أحدهما على مجموعات الآخر.
  */
 export function expansionCacheKey(raw: string): string {
-  return `qx:${normalizeForSearch(raw)}`;
+  const groups = parseSearchTerms(raw).include;
+  return `qx:${groups.map((group) => group.map(normalizeForSearch).join('|')).join('&')}`;
 }
 
 /**
@@ -139,7 +144,7 @@ export function buildExpandedQuery(parsed: ParsedSearch, additions: string[][]):
 }
 
 /** العبارة ذات المسافات تعود بعلامتيها، وإلا قُرئت كلمتين */
-function quoteIfNeeded(group: string): string {
+export function quoteIfNeeded(group: string): string {
   return group
     .split('|')
     .map((term) => (term.includes(' ') ? `«${term}»` : term))

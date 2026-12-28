@@ -415,6 +415,11 @@ check(
   expansionCacheKey('الكهرباءُ') === expansionCacheKey('الكهرباء'),
 );
 check('ويختلف باختلاف السؤال', expansionCacheKey('كهرباء') !== expansionCacheKey('مياه'));
+check(
+  'وباختلاف القسمة وإن اتّحدت الكلمات',
+  new Set(['كهرباء مياه', 'كهرباء|مياه', '"كهرباء مياه"', 'كهرباء -مياه'].map(expansionCacheKey)).size === 4,
+  'الإضافات محفوظةٌ مجموعةً مجموعة، فمفتاحٌ واحد لقسمتين يُلصق إضافات هذه بتلك',
+);
 
 // ── المسار والشاشة ──
 
@@ -639,7 +644,11 @@ check(
 );
 check(
   'وعلامة الترقيم لا تمنع الإبراز',
-  same(marks('قرار الكهرباء، وما بعده', 'كهرباء'), ['الكهرباء،']),
+  same(marks('قرار الكهرباء، وما بعده', 'كهرباء'), ['الكهرباء']),
+);
+check(
+  'ولا الهاشتاغ المركّب',
+  same(marks('بيان #وزارة_الكهرباء.', '"وزارة الكهرباء"'), ['وزارة', 'الكهرباء']),
 );
 
 /*
@@ -713,6 +722,7 @@ check(
  * والبطاقة تتلقّى ما بُحث عنه فعلاً — وإلّا فالإبراز شيفرةٌ لا تعمل.
  */
 const card = readCode('src/components/posts/post-card.tsx');
+const snippet = readCode('src/components/posts/post-snippet.tsx');
 check('البطاقة تمرّر الحدّ إلى المقتطف', /<PostSnippet text=\{post\.text\} query=\{query\}/.test(card));
 check(
   'والجدول يُبرز كالبطاقة بحدّ سطريه',
@@ -725,7 +735,7 @@ check(
 );
 check(
   'والمقتطف يفصل حذف الطرفين',
-  /clippedStart && '… '/.test(card) && /clippedEnd && ' …'/.test(card),
+  /clippedStart && '… '/.test(snippet) && /clippedEnd && ' …'/.test(snippet),
   'نقطةُ حذفٍ بعد تمام النصّ تقول إنّ بعده بقيّة',
 );
 for (const screen of [

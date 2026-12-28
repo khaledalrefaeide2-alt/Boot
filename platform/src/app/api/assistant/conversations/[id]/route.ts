@@ -9,6 +9,7 @@ import {
   requirePermission,
 } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
+import { readLinkCollections } from '@/lib/domain/link-collection';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,13 +44,21 @@ export async function GET(_request: NextRequest, { params }: Params) {
         updatedAt: true,
         messages: {
           orderBy: { createdAt: 'asc' },
-          // الـ metadata لا تُرسل إلى المتصفّح: هي للتدقيق الخادمي وحده
-          select: { id: true, role: true, content: true, createdAt: true },
+          select: { id: true, role: true, content: true, createdAt: true, metadata: true },
         },
       },
     });
 
-    return jsonOk({ conversation });
+    return jsonOk({
+      conversation: conversation && {
+        ...conversation,
+        // الـ metadata للتدقيق الخادمي — ولا يخرج منها إلا بطاقات الروابط
+        messages: conversation.messages.map(({ metadata, ...message }) => ({
+          ...message,
+          links: readLinkCollections(metadata),
+        })),
+      },
+    });
   } catch (error) {
     return jsonError(error);
   }

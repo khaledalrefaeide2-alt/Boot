@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/toast';
 import { api, ApiClientError, readCsrfToken } from '@/lib/api-client';
 import { ChatHistory, type ConversationSummary } from './ChatHistory';
 import { ASSISTANT_IMAGE_TYPES, MAX_ASSISTANT_IMAGE_BYTES } from '@/lib/assistant/image-limits';
+import type { LinkCollection } from '@/lib/domain/link-collection';
 import { ChatInput } from './ChatInput';
 import { MessageBubble, type DisplayMessage } from './MessageBubble';
 import { SuggestedQuestions } from './SuggestedQuestions';
@@ -24,7 +25,13 @@ const WINDOWS = [
 interface ConversationDetail {
   id: string;
   title: string | null;
-  messages: { id: string; role: 'USER' | 'ASSISTANT'; content: string; createdAt: string }[];
+  messages: {
+    id: string;
+    role: 'USER' | 'ASSISTANT';
+    content: string;
+    createdAt: string;
+    links: LinkCollection[];
+  }[];
 }
 
 export function ChatWindow({ configured }: { configured: boolean }) {
@@ -80,6 +87,7 @@ export function ChatWindow({ configured }: { configured: boolean }) {
           id: message.id,
           role: message.role,
           content: message.content,
+          links: message.links,
         })),
       );
     } catch (error) {
@@ -203,6 +211,15 @@ export function ChatWindow({ configured }: { configured: boolean }) {
             setMessages((current) =>
               current.map((message) =>
                 message.id === draftId ? { ...message, status } : message,
+              ),
+            );
+          } else if (event === 'links') {
+            const collection = payload as unknown as LinkCollection;
+            setMessages((current) =>
+              current.map((message) =>
+                message.id === draftId
+                  ? { ...message, links: [...(message.links ?? []), collection] }
+                  : message,
               ),
             );
           } else if (event === 'error' && typeof payload.message === 'string') {

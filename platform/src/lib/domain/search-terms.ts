@@ -1,4 +1,4 @@
-import { normalizeArabic } from '@/lib/analysis/text';
+import { normalizeForSearch } from '@/lib/analysis/text';
 
 /*
  * قراءة سطر البحث.
@@ -163,7 +163,7 @@ export function parseSearchTerms(raw: string | null | undefined): ParsedSearch {
         continue;
       }
 
-      const key = normalizeArabic(value);
+      const key = normalizeForSearch(value);
       if (key.length === 0 || seen.has(key)) {
         result.dropped.push(value);
         continue;

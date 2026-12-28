@@ -51,6 +51,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'taxonomy.updated': 'تعديل تصنيف أو كلمة',
   'taxonomy.deleted': 'حذف تصنيف أو كلمة',
   'report.exported': 'تصدير تقرير',
+  'report.links_copied': 'نسخ روابط',
   'template.created': 'إنشاء قالب',
   'template.updated': 'تعديل قالب',
   'template.deleted': 'حذف قالب',

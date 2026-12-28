@@ -1,4 +1,5 @@
 import 'server-only';
+import type { LinkCollection } from '@/lib/domain/link-collection';
 
 /** دور الرسالة كما يفهمه OpenAI */
 export type ChatRole = 'system' | 'user' | 'assistant';
@@ -88,4 +89,6 @@ export interface AnswerMetadata {
   completionTokens?: number;
   /** معرّفات التعليمات المحفوظة التي سرت على هذا الجواب */
   memoryIds?: string[];
+  /** بطاقات الروابط تحت الجواب — وحدها تُقرأ من هنا إلى المتصفّح */
+  links?: LinkCollection[];
 }

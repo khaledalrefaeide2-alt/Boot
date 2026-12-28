@@ -27,7 +27,7 @@ import { storedFilters, targetWhere } from '../src/lib/analysis/run';
 import { WRITABLE_SENTIMENT } from '../src/lib/analysis/persist';
 import { NEWEST_FIRST } from '../src/lib/queries/post-order';
 import { postFiltersSchema } from '../src/lib/validation/posts';
-import { buildPostWhere } from '../src/lib/queries/posts';
+import { buildPostWhere, postSearchWhere } from '../src/lib/queries/posts';
 import { buildSearchText, normalizeForSearch } from '../src/lib/analysis/text';
 
 const url = process.env.VERIFY_DATABASE_URL;
@@ -477,6 +477,62 @@ async function main() {
             )
             .join(' | ') || undefined,
         );
+
+        // ══════════ الترقيم فاصلٌ لا جزءٌ من الكلمة ══════════
+
+        const PUNCTUATION_SAMPLES = [
+          { text: 'انقطاع الكهرباء.', query: 'الكهرباء' },
+          { text: 'الكهرباء، والماء؛ والوقود؟', query: 'كهرباء' },
+          { text: 'أزمة (الكهرباء)!', query: 'الكهرباء' },
+          { text: 'عادت الكهرباء⚡️ إلى الحيّ 🇸🇾', query: 'الكهرباء' },
+          { text: 'الكهرباء\u200f: بيان\nجديد', query: 'الكهرباء بيان' },
+          { text: 'بيان #وزارة_الكهرباء…', query: 'وزارة الكهرباء' },
+          { text: '«وزارة الكهرباء» تعلن', query: '#وزارة_الكهرباء' },
+          { text: 'منشورات، وقرارات/بيانات', query: 'منشور' },
+          { text: 'بلغ ٣٫٥٪ (COVID-19) عبر https://sana.sy/a?b=1', query: 'covid-19' },
+          { text: '#', query: null },
+          { text: '⚡ … !', query: null },
+        ];
+        for (const [index, { text }] of PUNCTUATION_SAMPLES.entries()) {
+          await tx.post.create({
+            data: {
+              id: `vq-p${index}`,
+              accountId: account.id,
+              platformId: platform.id,
+              dedupeKey: `P${index}`,
+              text,
+              authorName: 'صفحة «سانا»',
+              hashtags: index % 2 ? ['وزارة_الكهرباء', 'سوريا'] : [],
+              detectedKeywords: index % 3 ? ['انقطاع التيار'] : [],
+            },
+          });
+        }
+
+        const punctuationSql = readFileSync(
+          join(process.cwd(), 'prisma/migrations/20261228100000_post_search_punctuation/migration.sql'),
+          'utf8',
+        );
+        await tx.$executeRawUnsafe(punctuationSql.slice(punctuationSql.indexOf('UPDATE "posts"')));
+
+        const rebuilt = await tx.post.findMany({
+          where: { accountId: account.id },
+          select: { text: true, authorName: true, hashtags: true, detectedKeywords: true, searchText: true },
+        });
+        const rebuiltGaps = rebuilt.filter((row) => row.searchText !== buildSearchText(row));
+        check(
+          'وترحيلُ الترقيم يبني العمود كما تبنيه الدالّة حرفاً بحرف',
+          rebuilt.length > PUNCTUATION_SAMPLES.length && rebuiltGaps.length === 0,
+          rebuiltGaps
+            .map((row) => `«${row.text}» → SQL «${row.searchText}» · العُقدة «${buildSearchText(row)}»`)
+            .join(' | ') || undefined,
+        );
+        for (const { text, query } of PUNCTUATION_SAMPLES) {
+          if (!query) continue;
+          const found = await tx.post.count({
+            where: { AND: [{ accountId: account.id, text }, postSearchWhere(query)] },
+          });
+          check(`والبحث عن «${query}» يجد «${text.replace(/\s+/g, ' ')}»`, found === 1);
+        }
 
         // ══════════ مزامنة حكم المنشور مع صفّ تحليله ══════════
 

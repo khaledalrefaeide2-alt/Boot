@@ -1,4 +1,4 @@
-import { lightStem, normalizeForSearch } from '@/lib/analysis/text';
+import { lightStem, normalizeForSearch, searchWords } from '@/lib/analysis/text';
 import type { ParsedSearch } from './search-terms';
 
 /*
@@ -104,14 +104,13 @@ export function highlightSegments(
 
   // المواضع: كلّ كلمةٍ مع بدايتها ونهايتها في النصّ الخام
   const words: { start: number; end: number; match: boolean }[] = [];
-  const pattern = /\S+/g;
+  const pattern = searchWords();
   for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) {
     const word = m[0];
     words.push({
       start: m.index,
       end: m.index + word.length,
-      // علامات الترقيم تُقصّ قبل المقارنة: «الكهرباء،» كلمةٌ واحدة
-      match: isMatch(word.replace(/[^\p{L}\p{N}]/gu, ''), stems),
+      match: isMatch(word, stems),
     });
   }
 

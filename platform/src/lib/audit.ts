@@ -64,6 +64,7 @@ export const AUDIT_ACTIONS = {
   TAXONOMY_DELETED: 'taxonomy.deleted',
 
   REPORT_EXPORTED: 'report.exported',
+  LINKS_COPIED: 'report.links_copied',
   TEMPLATE_CREATED: 'template.created',
   TEMPLATE_UPDATED: 'template.updated',
   TEMPLATE_DELETED: 'template.deleted',

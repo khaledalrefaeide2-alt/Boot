@@ -3,9 +3,11 @@
 import { memo, useMemo, useRef } from 'react';
 import { Bot, User } from 'lucide-react';
 import { parseMarkdown } from '@/lib/assistant/markdown';
+import type { LinkCollection } from '@/lib/domain/link-collection';
 import { cn } from '@/lib/utils';
 import { AnswerContent } from './AnswerContent';
 import { CopyAnswer } from './CopyAnswer';
+import { LinksCard } from './LinksCard';
 
 export interface DisplayMessage {
   id: string;
@@ -19,6 +21,8 @@ export interface DisplayMessage {
    * عطلاً: يُعاد تحميل الصفحة فيضيع جوابٌ دُفع ثمنه ولم يُعرض.
    */
   status?: string;
+  /** بطاقات روابط جمعتها أدوات المساعد — تصل منفصلةً عن نصّ الجواب */
+  links?: LinkCollection[];
 }
 
 /*
@@ -73,6 +77,11 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
             <CopyAnswer blocks={blocks} source={answer} />
           </div>
         )}
+
+        {message.links?.map((collection, index) => (
+          // eslint-disable-next-line react/no-array-index-key -- القائمة تُضاف إليها ولا يُعاد ترتيبها
+          <LinksCard key={index} collection={collection} />
+        ))}
       </div>
     </div>
   );
