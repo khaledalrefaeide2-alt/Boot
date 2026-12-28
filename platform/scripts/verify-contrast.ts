@@ -119,15 +119,6 @@ const TEXT_ON: Array<[string, string[]]> = [
   ['--foreground', ['--surface-2', '--surface-3']],
   ['--muted-foreground', ['--surface-3']],
 
-  /*
-   * القائمة الجانبية — كحليّة في السمتين، فتُقاس في كلتيهما.
-   * العنصر النشط تركوازٌ بنصٍّ أبيض، وعناوين المجموعات تركوازٌ فاتح.
-   */
-  ['--sidebar-foreground', ['--sidebar', '--sidebar-hover']],
-  ['--sidebar-heading', ['--sidebar', '--sidebar-hover']],
-  ['--sidebar-section', ['--sidebar']],
-  ['--sidebar-muted', ['--sidebar']],
-  ['--sidebar-active-foreground', ['--sidebar-active']],
   ['--danger-foreground', ['--danger', '--danger-hover', '--danger-active']],
   ['--disabled-text', ['--disabled-bg', '--surface', '--background']],
 
@@ -182,12 +173,8 @@ const GRAPHIC_ON: Array<[string, string[]]> = [
   ['--border-input', ['--surface', '--background', '--surface-2']],
   ['--brand-700', ['--surface', '--background']],
   ['--ring', ['--background', '--surface', '--surface-2']],
-  /*
-   * حلقة التركيز في القائمة الكحلية بيضاء: التركوازُ الفاتح كان 2.4:1 على
-   * العنصر النشط — أي أنّ من يتنقّل بلوحة المفاتيح لا يرى أين هو حين يقف
-   * على الصفحة المفتوحة. كشفه هذا الفحص.
-   */
-  ['--sidebar-heading', ['--sidebar', '--sidebar-hover', '--sidebar-active']],
+  /* الخط الذهبي تحت الصفحة المفتوحة في الشريط العلوي */
+  ['--accent', ['--surface']],
   ['--chart-1', ['--surface']],
   ['--chart-2', ['--surface']],
   ['--chart-3', ['--surface']],

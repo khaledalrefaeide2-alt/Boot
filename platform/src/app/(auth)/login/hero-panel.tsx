@@ -35,7 +35,7 @@ const CAPABILITIES = [
 
 export function HeroPanel() {
   return (
-    <section className="login-scene dark relative hidden overflow-hidden rounded-modal bg-sidebar p-8 text-foreground lg:flex lg:flex-col"
+    <section className="login-scene dark relative hidden overflow-hidden rounded-modal p-8 text-foreground lg:flex lg:flex-col"
       aria-labelledby="hero-title">
       <DamascusScene />
       <div className="relative">

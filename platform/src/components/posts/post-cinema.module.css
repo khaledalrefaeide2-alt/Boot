@@ -1,4 +1,4 @@
-/* Size the grid from the space left by the sidebar, with at most five columns. */
+/* Size the grid from the available space, with at most five columns. */
 .postGrid {
   display: grid;
   gap: 1rem;

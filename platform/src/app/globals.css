@@ -54,16 +54,8 @@
 
   --primary-text: var(--brand-800);
 
-  --sidebar: #062f29;
-  --sidebar-foreground: #def0e8;
-  --sidebar-heading: #ffffff;
-
-  --sidebar-section: #e4c788;
-  --sidebar-muted: #adc8bd;
-  --sidebar-hover: #14483d;
-  --sidebar-border: #245046;
-  --sidebar-active: #155844;
-  --sidebar-active-foreground: #ffffff;
+  /* ارتفاع الشريط العلوي — يقرؤه الشريط ولوحة الصفحات التي تنزل تحته */
+  --toolbar-height: 4.25rem;
 
   --disabled-bg: #e6ece8;
   --disabled-text: #52635d;
@@ -205,17 +197,6 @@
   --primary-soft-foreground: var(--brand-900);
   --primary-text: var(--brand-700);
 
-  /* القائمة أفتح من الأرضية درجةً: إطارٌ لا ثقب */
-  --sidebar: #052520;
-  --sidebar-foreground: #d4eae0;
-  --sidebar-heading: #ffffff;
-  --sidebar-section: #e4c788;
-  --sidebar-muted: #adc8bd;
-  --sidebar-hover: #113d34;
-  --sidebar-border: #214a40;
-  --sidebar-active: #115441;
-  --sidebar-active-foreground: #ffffff;
-
   --disabled-bg: #203c35;
   --disabled-text: #a1b9af;
 
@@ -344,17 +325,6 @@
   --color-brand-700: var(--brand-700);
   --color-brand-800: var(--brand-800);
   --color-brand-900: var(--brand-900);
-
-  /* القائمة الجانبية */
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-heading: var(--sidebar-heading);
-  --color-sidebar-section: var(--sidebar-section);
-  --color-sidebar-muted: var(--sidebar-muted);
-  --color-sidebar-hover: var(--sidebar-hover);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-active: var(--sidebar-active);
-  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
 
   --color-disabled-bg: var(--disabled-bg);
   --color-disabled-text: var(--disabled-text);
@@ -492,7 +462,6 @@
   --spacing-control: 2.75rem;
   --spacing-control-compact: 2.25rem;
   --spacing-control-lg: 3rem;
-  --spacing-sidebar: 15.5rem;
 
   --radius-DEFAULT: var(--radius-control);
 
@@ -884,19 +853,6 @@
   .enter-stagger {
     animation: enter-stagger 0.24s ease-out both;
     animation-delay: var(--stagger, 0ms);
-  }
-
-  /* شريط التمرير داخل القائمة الجانبية */
-  .sidebar-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: var(--sidebar-border) transparent;
-  }
-  .sidebar-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .sidebar-scroll::-webkit-scrollbar-thumb {
-    background: var(--sidebar-border);
-    border-color: var(--sidebar);
   }
 
   .card-surface {

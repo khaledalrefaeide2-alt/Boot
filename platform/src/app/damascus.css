@@ -1,16 +1,4 @@
 /* Damascus workspace. Token colours live in globals.css for verify:contrast. */
-.workspace-sidebar {
-  background: radial-gradient(ellipse at 95% 0, #1557476b, transparent 22rem), var(--sidebar);
-  border-inline-end: 1px solid var(--sidebar-border);
-}
-
-.workspace-brand {
-  margin-block: .5rem .25rem;
-  min-height: 5rem;
-  padding-block: 1rem;
-  border-block-end: 1px solid var(--sidebar-border);
-}
-
 .brand-mark, .user-monogram {
   border-radius: 50%;
   color: #0b392e;
@@ -25,8 +13,8 @@
 }
 
 .brand-mark svg { width: 64%; height: 64%; stroke-width: 1.7; }
-.nav-section > p { display: flex; align-items: center; gap: .65rem; }
-.nav-section > p::before, .story-tools h2::before {
+.nav-heading { display: flex; align-items: center; gap: .65rem; }
+.nav-heading::before, .story-tools h2::before {
   content: "";
   inline-size: .4rem;
   block-size: .4rem;
@@ -34,28 +22,22 @@
   transform: rotate(45deg);
 }
 
-.workspace-nav-link svg { stroke-width: 1.7; }
-.workspace-nav-link[aria-current="page"] {
-  background: linear-gradient(110deg, var(--sidebar-active), #1a604d);
-  box-shadow: inset 0 0 0 1px #f5d18c38, 0 4px 12px #021c163d;
-}
-
-.workspace-nav-link[aria-current="page"] svg { color: #f2d596; }
-.workspace-nav-link[aria-current="page"]::after {
+/* The gold rule sits on the toolbar's own bottom edge, like a tab. */
+.top-link[data-active="true"]::after {
   content: "";
   position: absolute;
-  inset-inline-start: 0;
-  inset-block: .7rem;
-  width: 3px;
-  border-radius: 1rem;
-  background: #e7c47e;
+  inset-inline: .75rem;
+  inset-block-end: calc((var(--spacing-control) - var(--toolbar-height)) / 2);
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
 }
 
 .app-toolbar {
   box-shadow: 0 3px 16px -10px #041f1840;
 }
 
-.app-toolbar [aria-haspopup="menu"] {
+.user-trigger {
   border-inline-start: 1px solid var(--border);
   border-start-start-radius: 0;
   border-end-start-radius: 0;
@@ -75,7 +57,8 @@
   border-radius: var(--radius-control);
   padding-inline: .8rem;
   height: 2.65rem;
-  width: clamp(15rem, 26vw, 25rem);
+  width: 17.5rem;
+  white-space: nowrap;
   font-size: var(--text-xs);
 }
 
@@ -108,13 +91,14 @@
 .finder-links :is(p, a) { padding: .75rem; border-radius: .6rem; }
 .finder-links a:is(:hover, :focus-visible) { color: var(--primary-text); background: var(--primary-soft); }
 .finder-links svg:last-child { margin-inline-start: auto; color: var(--subtle-foreground); }
-@media (max-width: 1100px) {
+/* Page links come first: the search field shrinks to its icon until there is room. */
+@media (max-width: 1599px) {
   .finder-trigger { width: 2.75rem; padding: 0; justify-content: center; background: transparent; border: none; }
   .finder-trigger :is(span, kbd) { display: none; }
 }
 @media (max-width: 719px) {
   .app-toolbar { gap: .25rem; padding-inline: .5rem; }
-  .app-toolbar [aria-haspopup="menu"] { padding-inline-start: .5rem; }
+  .user-trigger { padding-inline-start: .5rem; }
 }
 
 /* Wide headers leave the action row in document flow so translations can wrap. */

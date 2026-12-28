@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { ADMIN_NAV, VIEWER_NAV } from '@/lib/domain/navigation';
+import { ADMIN_NAV, VIEWER_NAV, isActiveNav } from '@/lib/domain/navigation';
 import { navIcon } from '@/lib/domain/nav-icons';
 
 /*
@@ -9,7 +9,7 @@ import { navIcon } from '@/lib/domain/nav-icons';
  *
  * ★ لماذا لا يمرّرها كلّ عنوانٍ بنفسه؟
  *
- *   ثمانٍ وثلاثون صفحة، ولكلٍّ أيقونتُها في القائمة الجانبية أصلاً. فلو
+ *   ثمانٍ وثلاثون صفحة، ولكلٍّ أيقونتُها في قائمة التنقل أصلاً. فلو
  *   كُتبت في العنوان مرّةً ثانية لافترقت عن أيقونة القائمة عند أوّل
  *   تعديل، فيرى الموظّف في القائمة شكلاً وفي العنوان شكلاً آخر للصفحة
  *   نفسها. والاشتقاق يجعلهما شيئاً واحداً — ومن يضيف صفحةً غداً يحصل
@@ -23,13 +23,9 @@ const ITEMS = [...VIEWER_NAV, ...ADMIN_NAV].flatMap((section) => section.items);
 export function PageIcon() {
   const pathname = usePathname();
 
-  const match = ITEMS.filter((item) =>
-    item.exact
-      ? pathname === item.href
-      : item.href === '/'
-        ? pathname === '/'
-        : pathname === item.href || pathname.startsWith(`${item.href}/`),
-  ).sort((a, b) => b.href.length - a.href.length)[0];
+  const match = ITEMS.filter((item) => isActiveNav(pathname, item)).sort(
+    (a, b) => b.href.length - a.href.length,
+  )[0];
 
   if (!match) return null;
   const Icon = navIcon(match.icon);

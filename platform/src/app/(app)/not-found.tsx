@@ -4,7 +4,7 @@ import { PageMessage } from '@/components/ui/states';
 import { buttonVariants } from '@/components/ui/button-variants';
 
 /**
- * ٤٠٤ داخل الغلاف — فتبقى القائمة الجانبية.
+ * ٤٠٤ داخل الغلاف — فيبقى شريط التنقل.
  *
  * وهذا هو الـ٤٠٤ الذي يُعرض فعلاً في عمل الموظّف اليومي: `notFound()`
  * تُستدعى من صفحة منشورٍ أو كيانٍ أو قصّةٍ حُذف، أو من معرّفٍ خارج نطاق

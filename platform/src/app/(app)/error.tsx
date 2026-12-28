@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 
 /**
- * حدُّ الخطأ داخل غلاف التطبيق — فتبقى القائمة الجانبية.
+ * حدُّ الخطأ داخل غلاف التطبيق — فيبقى شريط التنقل.
  *
  * ★ ولمَ حدٌّ ثانٍ وفوقه حدٌّ يكفي؟
  *
