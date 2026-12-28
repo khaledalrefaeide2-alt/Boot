@@ -28,7 +28,7 @@ export function ChatHistory({
   loading: boolean;
 }) {
   return (
-    <aside className="flex h-full w-full flex-col border-e border-border bg-surface lg:w-64">
+    <aside className="flex h-full w-full flex-col bg-surface lg:w-64 lg:border-e lg:border-border">
       <div className="border-b border-border p-3">
         <Button className="w-full" onClick={onCreate}>
           <Plus className="h-4 w-4" aria-hidden />
@@ -54,7 +54,7 @@ export function ChatHistory({
                   <button
                     type="button"
                     onClick={() => onSelect(conversation.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                     aria-current={activeId === conversation.id}
                   >
                     <MessageSquare
@@ -79,7 +79,8 @@ export function ChatHistory({
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    className="shrink-0 text-danger opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    // يختفي حتى يمرّ المؤشر — ولا مؤشر على شاشة اللمس، فيبقى ظاهراً فيها
+                    className="shrink-0 text-danger transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
                     onClick={() => onDelete(conversation.id)}
                     aria-label={`حذف ${conversation.title || 'المحادثة'}`}
                   >

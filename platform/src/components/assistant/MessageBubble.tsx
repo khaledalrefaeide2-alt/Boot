@@ -1,7 +1,11 @@
 'use client';
 
+import { memo, useMemo, useRef } from 'react';
 import { Bot, User } from 'lucide-react';
+import { parseMarkdown } from '@/lib/assistant/markdown';
 import { cn } from '@/lib/utils';
+import { AnswerContent } from './AnswerContent';
+import { CopyAnswer } from './CopyAnswer';
 
 export interface DisplayMessage {
   id: string;
@@ -18,97 +22,16 @@ export interface DisplayMessage {
 }
 
 /*
- * عرض Markdown بلا مكتبة.
- *
- * المُحوِّل هنا يقتصر على ما يُنتجه النموذج فعلاً: عناوين، وقوائم،
- * وثخين، وأسطر. ولا يمرّ منه HTML خام إطلاقاً — النصّ يُقسَّم ويُبنى
- * عناصرَ React، ولا يُستعمل dangerouslySetInnerHTML في أيّ موضع.
- *
- * وهذا ليس اقتصاداً في الحزم بل قرار أمني: جواب النموذج مبنيٌّ جزئياً
- * على نصوص منشورات كتبها أشخاص خارج المنصة، فأيّ مسارٍ يحقن HTML منها
- * في الصفحة هو ثغرة XSS مكتملة.
+ * `memo`: الجواب يتدفّق عشرات المرات في الثانية، وكل مقطع يعيد رسم القائمة.
+ * وبدونه تُقرأ أجوبة المحادثة كلها من جديد مع كل كلمة تصل.
  */
-function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return parts.filter(Boolean).map((part, index) => {
-    const key = `${keyPrefix}-${index}`;
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={key} className="font-semibold text-heading">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code key={key} className="ltr rounded bg-surface-2 px-1 py-0.5 text-xs">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return <span key={key}>{part}</span>;
-  });
-}
-
-function renderMarkdown(content: string): React.ReactNode {
-  const lines = content.split('\n');
-  const blocks: React.ReactNode[] = [];
-  let list: string[] = [];
-
-  const flushList = (key: string) => {
-    if (list.length === 0) return;
-    blocks.push(
-      <ul key={key} className="my-2 space-y-1 pe-5">
-        {list.map((item, index) => (
-          <li key={`${key}-${index}`} className="list-disc text-sm leading-relaxed">
-            {renderInline(item, `${key}-${index}`)}
-          </li>
-        ))}
-      </ul>,
-    );
-    list = [];
-  };
-
-  lines.forEach((raw, index) => {
-    const line = raw.trimEnd();
-    const key = `b-${index}`;
-
-    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
-    if (bullet?.[1] !== undefined) {
-      list.push(bullet[1]);
-      return;
-    }
-    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (numbered?.[1] !== undefined) {
-      list.push(numbered[1]);
-      return;
-    }
-    flushList(`l-${index}`);
-
-    const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-    if (heading?.[2] !== undefined) {
-      blocks.push(
-        <p key={key} className="mt-3 mb-1 text-sm font-bold text-heading">
-          {renderInline(heading[2], key)}
-        </p>,
-      );
-      return;
-    }
-
-    if (line.trim() === '') return;
-    blocks.push(
-      <p key={key} className="my-1.5 text-sm leading-relaxed">
-        {renderInline(line, key)}
-      </p>,
-    );
-  });
-
-  flushList('l-final');
-  return blocks;
-}
-
-export function MessageBubble({ message }: { message: DisplayMessage }) {
+export const MessageBubble = memo(function MessageBubble({ message }: { message: DisplayMessage }) {
   const isUser = message.role === 'USER';
+  const answer = useRef<HTMLDivElement>(null);
+  const blocks = useMemo(
+    () => (isUser ? [] : parseMarkdown(message.content)),
+    [isUser, message.content],
+  );
 
   return (
     <div className={cn('flex gap-3', isUser && 'flex-row-reverse')}>
@@ -134,7 +57,9 @@ export function MessageBubble({ message }: { message: DisplayMessage }) {
         {isUser ? (
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
         ) : message.content ? (
-          <div>{renderMarkdown(message.content)}</div>
+          <div ref={answer}>
+            <AnswerContent blocks={blocks} />
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">{message.status ?? 'المساعد يفكّر…'}</p>
         )}
@@ -142,7 +67,13 @@ export function MessageBubble({ message }: { message: DisplayMessage }) {
         {message.pending && message.content && (
           <span className="ms-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-primary align-middle" aria-hidden />
         )}
+
+        {!isUser && !message.pending && message.content && (
+          <div className="mt-2 border-t border-border pt-1.5">
+            <CopyAnswer blocks={blocks} source={answer} />
+          </div>
+        )}
       </div>
     </div>
   );
-}
+});

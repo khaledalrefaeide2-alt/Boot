@@ -36,6 +36,7 @@
     "verify:learning": "tsx --conditions=react-server scripts/verify-learning-guard.ts",
     "verify:window": "tsx --conditions=react-server scripts/verify-extraction-window.ts",
     "verify:chunks": "tsx scripts/verify-backfill-chunks.ts",
+    "verify:markdown": "tsx scripts/verify-markdown.ts",
     "verify:buttons": "tsx scripts/verify-buttons.ts",
     "verify:stats": "tsx scripts/verify-stats.ts",
     "verify:media": "tsx --conditions=react-server scripts/verify-media.ts",

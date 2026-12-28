@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { History, Plus } from 'lucide-react';
 import { Select } from '@/components/ui/field';
 import { Alert } from '@/components/ui/alert';
-import { ConfirmDialog } from '@/components/ui/modal';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog, Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { api, ApiClientError, readCsrfToken } from '@/lib/api-client';
 import { ChatHistory, type ConversationSummary } from './ChatHistory';
@@ -37,6 +39,8 @@ export function ChatWindow({ configured }: { configured: boolean }) {
   const [busy, setBusy] = useState(false);
   const [windowDays, setWindowDays] = useState('7');
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -254,12 +258,25 @@ export function ChatWindow({ configured }: { configured: boolean }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2.5">
-          <p className="truncate text-sm font-semibold text-heading">
+        <div className="flex items-center gap-1 border-b border-border bg-surface px-2 py-2.5 lg:gap-3 lg:px-4">
+          {/* القائمة الجانبية لا تتّسع لها الشاشة الضيّقة، فتُفتح من هنا */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setHistoryOpen(true)}
+            aria-label="المحادثات السابقة"
+          >
+            <History aria-hidden />
+          </Button>
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={startNew} aria-label="محادثة جديدة">
+            <Plus aria-hidden />
+          </Button>
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-heading">
             {conversations.find((item) => item.id === activeId)?.title ?? 'محادثة جديدة'}
           </p>
           <Select
-            wrapperClassName="w-40"
+            wrapperClassName="w-40 shrink-0"
             aria-label="نطاق التحليل الزمني"
             value={windowDays}
             onChange={(event) => setWindowDays(event.target.value)}
@@ -306,6 +323,26 @@ export function ChatWindow({ configured }: { configured: boolean }) {
           disabled={!configured}
         />
       </div>
+
+        <Modal open={historyOpen} onClose={closeHistory} title="المحادثات السابقة">
+          <ChatHistory
+            conversations={conversations}
+            activeId={activeId}
+            onSelect={(id) => {
+              closeHistory();
+              void openConversation(id);
+            }}
+            onCreate={() => {
+              closeHistory();
+              startNew();
+            }}
+            onDelete={(id) => {
+              closeHistory();
+              setDeleteTarget(id);
+            }}
+            loading={loadingList}
+          />
+        </Modal>
 
         <ConfirmDialog
           open={Boolean(deleteTarget)}

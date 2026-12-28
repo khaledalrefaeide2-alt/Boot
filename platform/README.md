@@ -602,6 +602,7 @@ npm run build                  # بناء إنتاجي كامل
 npm run verify:pipeline        # فحص خط الاستيراد ببيانات تحاكي مخرجات Apify
 npm run verify:scope           # فحص حصر البيانات — والخادم يعمل في نافذة أخرى
 npm run verify:queue           # فحص طابور التصنيف على قاعدة اختبار
+npm run verify:markdown        # فحص قراءة جواب المساعد وعرضه — بلا قاعدة ولا شبكة
 npm run verify:security        # الفحص الأمني — ٥٨ فحصاً، بلا قاعدة ولا شبكة
 ```
 

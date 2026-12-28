@@ -319,7 +319,11 @@ for (const file of sources) {
 }
 check(
   'ولا dangerouslySetInnerHTML في الواجهة',
-  !/dangerouslySetInnerHTML/.test(readCode('src/components/assistant/MessageBubble.tsx')),
+  !/dangerouslySetInnerHTML|innerHTML\s*=/.test(
+    ['MessageBubble', 'AnswerContent', 'CopyAnswer']
+      .map((name) => readCode(`src/components/assistant/${name}.tsx`))
+      .join('\n'),
+  ),
   'جواب النموذج يحمل نصّ منشورٍ كتبه غريب — وعرضُه HTML يُنفّذه',
 );
 
