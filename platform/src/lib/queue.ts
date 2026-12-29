@@ -127,6 +127,17 @@ export async function enqueueExtraction(runId: string): Promise<string | null> {
   }
 }
 
+/** العمليات التي لها مهمة في الطابور، منتظرةً أو جارية — وnull حين يتعذّر السؤال */
+export async function queuedExtractionRunIds(): Promise<string[] | null> {
+  if (!(await isRedisReady())) return null;
+  try {
+    const jobs = await getExtractionQueue().getJobs(['waiting', 'delayed', 'prioritized', 'active']);
+    return jobs.filter(Boolean).map((job) => job.data.runId);
+  } catch {
+    return null;
+  }
+}
+
 /** إلغاء مهمة لم تبدأ بعد */
 export async function removeExtractionJob(runId: string): Promise<void> {
   try {
@@ -136,6 +147,19 @@ export async function removeExtractionJob(runId: string): Promise<void> {
     // المهمة قد تكون قيد التنفيذ — الإلغاء الفعلي يتم عبر Apify
   }
 }
+
+/**
+ * أمر تشغيل العامل في هذه البيئة.
+ *
+ * على الخادم العاملُ حاويةٌ لا نافذة. وكانت الشاشة ترشد المدير هناك إلى
+ * `npm run worker`، وهو أمرٌ لا يعمل خارج جهاز المطوّر.
+ */
+export const WORKER_START_COMMAND =
+  process.env.NODE_ENV === 'production' ? './deploy/dc.sh up -d worker' : 'npm run worker';
+
+/** تُقال حين تدخل العملية الطابور ولا أحد يسحبها — وهي محفوظة لا ضائعة */
+export const NO_WORKER_MESSAGE =
+  `حُفظ الطلب في الطابور ولن يبدأ الآن: العامل الخلفي متوقف. سيُنفَّذ تلقائياً حين يعود — شغّله بالأمر ${WORKER_START_COMMAND}`;
 
 export interface QueueHealth {
   redisReady: boolean;

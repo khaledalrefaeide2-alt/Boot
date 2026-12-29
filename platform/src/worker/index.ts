@@ -1,6 +1,7 @@
 import 'dotenv/config';
+import { writeFile } from 'node:fs/promises';
 import { Worker, type Job } from 'bullmq';
-import { bullConnection } from '@/lib/redis';
+import { bullConnection, isRedisReady } from '@/lib/redis';
 import {
   QUEUE_NAMES,
   type AnalysisJobData,
@@ -30,7 +31,7 @@ const extractionWorker = new Worker<ExtractionJobData>(
   QUEUE_NAMES.EXTRACTION,
   async (job: Job<ExtractionJobData>) => {
     console.log(`[worker] تنفيذ عملية استخراج ${job.data.runId} (محاولة ${job.attemptsMade + 1})`);
-    await executeExtractionRun(job.data.runId);
+    await executeExtractionRun(job.data.runId, { retry: job.attemptsMade > 0 });
   },
   {
     connection: bullConnection,
@@ -102,6 +103,14 @@ maintenanceWorker.on('failed', (job, error) => {
 analysisWorker.on('failed', (job, error) => {
   console.error(`[worker] فشلت جولة التحليل ${job?.id}:`, error.message);
 });
+
+/** نبضة يقرؤها فحص الصحّة في docker-compose.prod.yml — حاويةٌ قائمة لا تعني عاملاً يعمل */
+const HEARTBEAT_FILE = '/tmp/worker-alive';
+async function heartbeat(): Promise<void> {
+  if (await isRedisReady()) await writeFile(HEARTBEAT_FILE, '').catch(() => undefined);
+}
+void heartbeat();
+const heartbeatTimer = setInterval(() => void heartbeat(), 30_000);
 
 /** فحص دوري للحسابات المستحقة للاستخراج التلقائي وتنظيف الجلسات */
 const SCHEDULER_INTERVAL_MS = 60_000;
@@ -262,6 +271,7 @@ console.log('');
 
 async function shutdown(signal: string): Promise<void> {
   console.log(`\n[worker] إيقاف بأمان بعد إشارة ${signal}…`);
+  clearInterval(heartbeatTimer);
   clearInterval(schedulerTimer);
   clearInterval(sweepTimer);
   clearInterval(indexTimer);

@@ -64,6 +64,7 @@ interface IntegrationStatus {
     redisReady: boolean;
     workers: number;
     workersKnown: boolean;
+    startCommand: string;
     waiting: number;
     active: number;
     message: string;
@@ -203,22 +204,22 @@ export function ExtractionsClient({ canRun, canCancel }: { canRun: boolean; canC
           )}
           {!integration.queue.redisReady && (
             <Alert tone="warning" title="الطابور غير متاح">
-              {integration.queue.message} — شغّل Redis من Docker ثم أعد المحاولة.
+              {integration.queue.message}
             </Alert>
           )}
           {/*
-            العامل المتوقف حالة مستقلة عن Redis وأشيع منها: Redis يعمل في
-            Docker مع بقية الخدمات، والعامل نافذة يفتحها المستخدم بنفسه
-            وينساها. فتُفرَد برسالتها وبالأمر الذي يعيدها.
+            العامل المتوقف حالة مستقلة عن Redis، فتُفرَد برسالتها وبالأمر الذي
+            يعيدها في هذه البيئة. وبعد نشر تحديثٍ يغيب العامل دقائق ريثما
+            تكتمل ترقية القاعدة، وهو غيابٌ لا يستدعي شيئاً.
           */}
           {integration.queue.redisReady &&
             integration.queue.workersKnown &&
             integration.queue.workers === 0 && (
             <Alert tone="danger" title="لا يوجد عامل خلفي يعمل">
-              العمليات تُنشأ وتبقى «بانتظار التشغيل» لأن لا أحد يسحبها من الطابور. افتح نافذة
-              أوامر في مجلد المشروع وشغّل الأمر التالي واتركها مفتوحة:
+              العمليات محفوظة في الطابور وستُنفَّذ تلقائياً حين يعود العامل. إن نُشر تحديثٌ قبل
+              قليل فانتظر دقائق حتى تكتمل ترقية قاعدة البيانات، وإلا فشغّله من مجلد المشروع:
               <code className="ltr mt-1.5 block rounded bg-surface-2 px-2 py-1 font-mono text-xs">
-                npm run worker
+                {integration.queue.startCommand}
               </code>
               {integration.queue.waiting > 0 && (
                 <span className="mt-1.5 block">

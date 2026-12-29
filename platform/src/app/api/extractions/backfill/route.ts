@@ -16,7 +16,7 @@ import { createBackfill } from '@/lib/extraction/backfill';
 import { ExtractionError } from '@/lib/extraction/service';
 import { MAX_CHUNK_DAYS, MIN_CHUNK_DAYS } from '@/lib/extraction/chunks';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
-import { getQueueHealth } from '@/lib/queue';
+import { WORKER_START_COMMAND, getQueueHealth } from '@/lib/queue';
 import type { Prisma } from '@/generated/prisma';
 
 const DATE = z
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
     }
     if (queue.workersKnown && queue.workers === 0) {
       throw errors.conflict(
-        'لا يوجد عامل خلفي متصل — شغّله قبل بدء استخراج تاريخي، وإلا بقيت المقاطع بلا تنفيذ',
+        `العامل الخلفي متوقف — شغّله قبل بدء استخراج تاريخي بالأمر ${WORKER_START_COMMAND}`,
       );
     }
 

@@ -99,8 +99,9 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      # الإقلاع يشمل تطبيق المهاجرات، وقد يطول عند أول نشر
-      start_period: 90s
+      # الإقلاع يشمل تطبيق المهاجرات، وقد يطول على قاعدة كبيرة. والمهلة سقفٌ
+      # لا انتظار: أوّل فحصٍ ناجح يجعله سليماً فوراً.
+      start_period: 900s
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,14 +145,20 @@ services:
       OPENAI_ANALYSIS_EFFORT: ${OPENAI_ANALYSIS_EFFORT:-low}
       OPENAI_ASSISTANT_EFFORT: ${OPENAI_ASSISTANT_EFFORT:-low}
       NODE_ENV: production
+    healthcheck:
+      # نبضةٌ يكتبها العامل كل نصف دقيقة ما دام يعمل ويصل إلى Redis
+      test: ['CMD-SHELL', 'find /tmp/worker-alive -mmin -3 | grep -q .']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 900s
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-      # العامل ينتظر أن يطبّق التطبيق المهاجرات، لا أن يقلع فقط
-      app:
-        condition: service_healthy
+      # ولا `app: service_healthy` هنا: تطبيقٌ تأخّر ترحيله كان يترك العامل
+      # بلا تشغيل إلى الأبد. وانتظار الترحيل في نقطة الدخول (worker:wait).
 
   postgres:
     image: postgres:16-alpine
@@ -173,6 +180,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      # استعادة القاعدة بعد انقطاعٍ مفاجئ قد تطول، ولا يُحكم بفشلها فيُترك ما بعدها بلا تشغيل
+      start_period: 300s
 
   redis:
     image: redis:7-alpine

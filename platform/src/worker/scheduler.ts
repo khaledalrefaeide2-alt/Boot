@@ -2,6 +2,8 @@ import 'server-only';
 import { prisma } from '@/lib/db';
 import { env } from '@/lib/env';
 import { isRedisReady } from '@/lib/redis';
+import { queuedExtractionRunIds } from '@/lib/queue';
+import type { Prisma } from '@/generated/prisma';
 import { createExtractionRun, ExtractionError } from '@/lib/extraction/service';
 
 /**
@@ -12,11 +14,29 @@ import { createExtractionRun, ExtractionError } from '@/lib/extraction/service';
  * نفسه. يحدث ذلك إذا توقف العامل في منتصف تشغيل أو أُعيد تشغيل الحاوية.
  * لذلك تُنهى كل عملية تجاوزت ضعف مهلة Apify بحالة «فشل»، فيعود الحساب
  * قابلاً للاستخراج من تلقاء نفسه.
+ *
+ * ★ والمنتظرُ دوره ليس عالقاً.
+ *
+ *   كان العمر يُقاس من الإنشاء لكلّ عملية. فطابورٌ من مئة عملية — أو عاملٌ عاد
+ *   بعد توقّف — يُعلَن أكثره «فاشلاً» وهو في الطابور، فتُجدول لحساباته عملياتٌ
+ *   بديلة ثم تُنفَّذ الأصلية أيضاً: سحبٌ مدفوع مرّتين. فما دام له مكانٌ في
+ *   الطابور يُترك، والجاري يُقاس عمره من بدئه.
  */
+export function staleRunWhere(cutoff: Date, queued: string[] | null): Prisma.ExtractionRunWhereInput {
+  const old = { lt: cutoff };
+  return {
+    OR: [
+      { status: 'RUNNING', OR: [{ startedAt: old }, { startedAt: null, createdAt: old }] },
+      // طابورٌ لا يُسأل الآن لا يُحكم على من فيه
+      ...(queued ? [{ status: 'PENDING' as const, createdAt: old, id: { notIn: queued } }] : []),
+    ],
+  };
+}
+
 export async function releaseStaleRuns(): Promise<number> {
   const cutoff = new Date(Date.now() - env.APIFY_RUN_TIMEOUT_SECONDS * 2 * 1000);
   const { count } = await prisma.extractionRun.updateMany({
-    where: { status: { in: ['PENDING', 'RUNNING'] }, createdAt: { lt: cutoff } },
+    where: staleRunWhere(cutoff, await queuedExtractionRunIds()),
     data: {
       status: 'FAILED',
       finishedAt: new Date(),

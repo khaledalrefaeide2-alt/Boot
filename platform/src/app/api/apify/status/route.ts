@@ -1,7 +1,7 @@
 import { jsonError, jsonOk, requirePermission } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { isApifyConfigured, verifyApifyToken } from '@/lib/apify/client';
-import { getQueueHealth } from '@/lib/queue';
+import { WORKER_START_COMMAND, getQueueHealth } from '@/lib/queue';
 import { prisma } from '@/lib/db';
 import { getAccountScope } from '@/lib/auth/account-scope';
 
@@ -36,6 +36,7 @@ export async function GET() {
         workersKnown: queue.workersKnown,
         waiting: queue.waiting,
         active: queue.active,
+        startCommand: WORKER_START_COMMAND,
         message: !queue.redisReady
           ? 'Redis غير متاح — الجدولة والتشغيل الخلفي معطّلان'
           : queue.workersKnown && queue.workers === 0

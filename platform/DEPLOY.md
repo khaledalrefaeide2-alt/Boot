@@ -338,7 +338,9 @@ chmod +x deploy/*.sh
 ./deploy/dc.sh ps
 ```
 
-يجب أن ترى خمس حاويات: `mm_caddy`, `mm_app`, `mm_worker`, `mm_postgres`, `mm_redis` — وحالة `mm_app` تحمل `(healthy)`.
+يجب أن ترى خمس حاويات: `mm_caddy`, `mm_app`, `mm_worker`, `mm_postgres`, `mm_redis` — وحالة `mm_app` و`mm_worker` تحمل `(healthy)`.
+
+بعد نشر تحديثٍ يُغيّر قاعدة البيانات قد يبقى الاثنان `(health: starting)` دقائق: التطبيق يطبّق الترحيلات والعامل ينتظرها، ثم يعملان وحدهما.
 
 ### ٧-٢ فحص الصحّة
 
@@ -371,7 +373,7 @@ https://monitoring.example.gov.sa
 - **Apify**: «متصل» مع اسم المستخدم
 - **الطابور**: «متصل والعامل الخلفي يسحب المهام»
 
-إن قال الطابور «لا يوجد عامل خلفي» فحاوية `mm_worker` متوقفة: `./deploy/dc.sh logs worker`.
+إن قال الطابور «لا يوجد عامل خلفي» فشغّله بـ`./deploy/dc.sh up -d worker`، وإن بقي متوقفاً فالسبب في `./deploy/dc.sh logs --tail 40 worker`. والمهام محفوظة في الطابور وتُنفَّذ حين يعود.
 
 ### ٧-٦ غيّر كلمة مرور المالك
 
@@ -545,7 +547,7 @@ assistant:index` بلا فقدان منشورٍ واحد — بخلاف المن
 | `HTTP 503` من `/api/health` | القاعدة أو Redis لا يستجيب | `./deploy/dc.sh ps` ثم سجل الخدمة المتوقفة |
 | البناء يُقتل فجأة بلا خطأ | نفاد الذاكرة | فعّل ملف التبديل (المرحلة ١-٤) أو كبّر الخادم |
 | `required variable POSTGRES_PASSWORD is missing` | القيمة فارغة في `.env.production` | املأها ثم أعد `up -d` |
-| الموقع يفتح لكن الاستخراج لا يبدأ | حاوية العامل متوقفة | `./deploy/dc.sh logs worker` |
+| الموقع يفتح لكن الاستخراج لا يبدأ | حاوية العامل متوقفة | `./deploy/dc.sh up -d worker` ثم `./deploy/dc.sh logs --tail 40 worker` |
 | «رمز Apify غير معرّف» | `APIFY_TOKEN` فارغ | أضفه ثم `./deploy/dc.sh up -d app worker` |
 | تسجيل الدخول يُرفض دائماً | `APP_DOMAIN` لا يطابق العنوان المستعمل | صحّح القيمة وأعد التشغيل |
 | القرص يمتلئ | صور Docker قديمة أو نسخ متراكمة | `docker image prune -a -f` و راجع `backups/` |

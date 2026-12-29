@@ -196,7 +196,10 @@ export async function createExtractionRun(options: CreateRunOptions) {
  * جلب البيانات، استيرادها، وتحديث الإحصاءات والتنبيهات.
  * يُستدعى من العامل الخلفي.
  */
-export async function executeExtractionRun(runId: string): Promise<void> {
+export async function executeExtractionRun(
+  runId: string,
+  { retry = false }: { retry?: boolean } = {},
+): Promise<void> {
   const run = await prisma.extractionRun.findUnique({
     where: { id: runId },
     select: {
@@ -224,6 +227,13 @@ export async function executeExtractionRun(runId: string): Promise<void> {
 
   if (!run) throw new ExtractionError('عملية الاستخراج غير موجودة');
   if (run.status === 'CANCELLED') return;
+  /*
+   * عمليةٌ انتهت قبل أن يصلها الدور لا تُنفَّذ.
+   *
+   * من يُنهيها وهي في الطابور يفتح الحساب لعمليةٍ بديلة، فتنفيذُ الاثنتين سحبٌ
+   * مدفوع مرّتين. أمّا إعادة المحاولة فتجد حالتها «فشل» دائماً، وهي مقصودة.
+   */
+  if (!retry && run.status !== 'PENDING' && run.status !== 'RUNNING') return;
   if (!run.account || !run.accountId || !run.platformId) {
     await failRun(runId, 'الحساب المرتبط بالعملية لم يعد موجوداً');
     return;

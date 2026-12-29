@@ -18,7 +18,7 @@ import { createExtractionRun, ExtractionError } from '@/lib/extraction/service';
 import { rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 import { getExtractionHourlyLimit } from '@/lib/settings';
-import { getQueueHealth } from '@/lib/queue';
+import { NO_WORKER_MESSAGE, getQueueHealth } from '@/lib/queue';
 import type { Prisma } from '@/generated/prisma';
 
 const listSchema = paginationSchema.extend({
@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
               const health = await getQueueHealth();
               return health.workersKnown && health.workers === 0;
             })()
-            ? 'أُنشئت العملية لكنها لن تبدأ: لا يوجد عامل خلفي يعمل. شغّل npm run worker في نافذة أوامر واتركها مفتوحة'
+            ? NO_WORKER_MESSAGE
             : 'أُضيفت العملية إلى الطابور وستبدأ خلال لحظات',
       },
       { status: 201 },

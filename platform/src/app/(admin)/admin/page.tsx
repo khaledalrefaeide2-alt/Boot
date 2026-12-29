@@ -100,7 +100,7 @@ export default async function AdminHomePage() {
         )}
         {!redisReady && (
           <Alert tone="warning" title="Redis غير متاح">
-            الطابور والجدولة التلقائية معطّلان. شغّل Redis والعامل الخلفي عبر npm run worker.
+            الطابور والجدولة التلقائية معطّلان إلى أن تعود خدمة Redis.
           </Alert>
         )}
         {pendingUsers > 0 && can(user, PERMISSIONS.USERS_APPROVE) && (

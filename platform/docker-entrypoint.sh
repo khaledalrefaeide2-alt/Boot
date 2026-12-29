@@ -26,6 +26,7 @@ case "$1" in
     exec npm run start:prod
     ;;
   worker)
+    npm run worker:wait
     echo "⚙️  تشغيل العامل الخلفي"
     exec npm run worker:prod
     ;;

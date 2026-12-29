@@ -15,7 +15,7 @@ import { getAccountScope, scopeAllows } from '@/lib/auth/account-scope';
 import { refundQuota, reserveQuota, RATE_LIMITS } from '@/lib/rate-limit';
 import { createExtractionRun, ExtractionError } from '@/lib/extraction/service';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
-import { getQueueHealth } from '@/lib/queue';
+import { NO_WORKER_MESSAGE, getQueueHealth } from '@/lib/queue';
 import { getExtractionHourlyLimit } from '@/lib/settings';
 
 /*
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
           : started.length === 0
             ? 'لم تبدأ أي عملية — راجع أسباب كل حساب'
             : noWorker
-              ? 'أُنشئت العمليات لكنها لن تبدأ: لا يوجد عامل خلفي يعمل. شغّل npm run worker في نافذة أوامر واتركها مفتوحة'
+              ? NO_WORKER_MESSAGE
               : 'أُضيفت العمليات إلى الطابور وستبدأ تباعاً',
     });
   } catch (error) {
