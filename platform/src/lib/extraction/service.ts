@@ -21,6 +21,7 @@ import { getExcludeReplies, getMediaSettings, getOperationalSettings } from '@/l
 import { enqueueExtraction, removeExtractionJob } from '@/lib/queue';
 import { endOfDay, startOfDay } from '@/lib/domain/time-zone';
 import { classifyRunOutcome } from './outcome';
+import { keepRequestedPosts } from './post-urls';
 import type { ExtractionTrigger } from '@/generated/prisma';
 
 export interface CreateRunOptions {
@@ -41,6 +42,8 @@ export interface CreateRunOptions {
   resultsType?: 'posts' | 'reels' | null;
   /** المقطع الذي تنتمي إليه التشغيلة من استخراج تاريخي */
   backfill?: { id: string; seq: number } | null;
+  /** منشورات بعينها تنتظرها حملة — تُسوّى روابطها في `finalizeRun` */
+  postUrls?: string[];
 }
 
 export class ExtractionError extends Error {
@@ -110,7 +113,13 @@ export async function createExtractionRun(options: CreateRunOptions) {
    * طلبه بالضبط. أما الجدولة التلقائية فتستعمل إعدادات الحساب لأنها لا
    * تجد من يحدد لها شيئاً وقت التشغيل.
    */
-  if (options.trigger === 'MANUAL' && (!options.fromDate || !options.toDate || !options.maxItems)) {
+  const postUrls = options.postUrls ?? [];
+  // الروابط المطلوبة تحديدٌ أصرح من أيّ نافذة
+  if (
+    options.trigger === 'MANUAL' &&
+    postUrls.length === 0 &&
+    (!options.fromDate || !options.toDate || !options.maxItems)
+  ) {
     throw new ExtractionError(
       'التشغيل اليدوي يتطلب تحديد النطاق الزمني وأقصى عدد للمنشورات قبل البدء',
     );
@@ -146,6 +155,7 @@ export async function createExtractionRun(options: CreateRunOptions) {
     toDate: options.toDate ?? null,
     sort: options.sort ?? null,
     resultsType: options.resultsType ?? null,
+    postUrls,
     overrides: {
       ...((account.platform.defaultActorInput as Record<string, unknown> | null) ?? {}),
       ...((account.actorInputOverride as Record<string, unknown> | null) ?? {}),
@@ -165,6 +175,7 @@ export async function createExtractionRun(options: CreateRunOptions) {
       windowTo,
       backfillId: options.backfill?.id ?? null,
       backfillSeq: options.backfill?.seq ?? null,
+      postUrls,
       input: input as never,
     },
     select: { id: true, actorId: true, maxItems: true, status: true },
@@ -214,10 +225,12 @@ export async function executeExtractionRun(
       attempt: true,
       accountId: true,
       platformId: true,
+      postUrls: true,
       account: {
         select: {
           id: true,
           name: true,
+          url: true,
           // يلزم لتمييز الردّ على الغير من متابعة سلسلة ذاتية
           username: true,
           platform: { select: { id: true, code: true, name: true } },
@@ -308,7 +321,11 @@ export async function executeExtractionRun(
      * أصلاً. وحاجزان على شرط واحد أرخص من صفٍّ خاطئ في قاعدة تُبنى
      * عليها تقارير.
      */
-    const imported = await importPosts(mapped.posts, {
+    const requested = keepRequestedPosts(items, mapped.posts, run.postUrls, {
+      platformCode: run.account.platform.code,
+      ...run.account,
+    });
+    const imported = await importPosts(requested, {
       accountId: run.accountId,
       platformId: run.platformId,
       extractionRunId: runId,
@@ -513,6 +530,12 @@ async function finalizeRun(
    * يعني أن استخراجاً تاريخياً لا يتوقّف لأن مقطعاً انتهى من طريق لم
    * نتذكّره. والاستيراد بالطلب يكسر دورة استيراد بين الوحدتين.
    */
+  const { settleCampaignRun } = await import('@/lib/campaigns/urls');
+  await settleCampaignRun(runId).catch((error: unknown) => {
+    // والمكنسة تعود إليها
+    console.error('[campaigns] تعذّر ربط روابط التشغيلة:', error);
+  });
+
   if (status !== 'CANCELLED') {
     const { advanceBackfill } = await import('./backfill');
     await advanceBackfill(runId).catch((error: unknown) => {

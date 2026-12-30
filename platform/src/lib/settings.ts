@@ -14,6 +14,7 @@ const DEFAULTS: Record<string, unknown> = {
   'extraction.excludeReplies': true,
   'alerts.highEngagementThreshold': 1000,
   'alerts.negativeSentimentRatio': 0.4,
+  'campaigns.urlDailyCap': 50,
 };
 
 /** قراءة كل الإعدادات دفعة واحدة — مُخزّنة على مستوى الطلب */
@@ -27,6 +28,17 @@ export const getAllSettings = cache(async (): Promise<Record<string, unknown>> =
     return { ...DEFAULTS };
   }
 });
+
+/**
+ * سقف روابط الحملات المرسلة إلى الاستخراج في اليوم — للمنصة كلّها.
+ *
+ * كلّ رابطٍ سحبٌ مدفوع، والقائمة الملصوقة تبلغ مئتين بضغطة. و0 توقف
+ * الإرسال، بخلاف سقف الساعة: هنا الصفر منعٌ لا إطلاق.
+ */
+export async function getCampaignUrlDailyCap(): Promise<number> {
+  const value = Number(await getSetting<unknown>('campaigns.urlDailyCap', 50));
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 50;
+}
 
 /** قراءة إعداد واحد بنوع محدد */
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {

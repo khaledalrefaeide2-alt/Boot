@@ -66,6 +66,7 @@
     "verify:hardening": "tsx --conditions=react-server scripts/verify-hardening.ts"
   },
   "dependencies": {
+    "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "7.10.1",
     "@tanstack/react-query": "5.102.8",
@@ -74,6 +75,7 @@
     "bullmq": "6.3.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "docx": "9.22.0",
     "dotenv": "^17.2.3",
     "exceljs": "4.4.0",
     "ioredis": "6.0.0",

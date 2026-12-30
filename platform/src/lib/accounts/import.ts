@@ -101,7 +101,7 @@ function normalize(value: unknown): string {
 }
 
 /** قراءة قيمة خلية كنص، مع تسطيح الصيغ والروابط التي تعيدها ExcelJS ككائنات */
-function cellText(cell: ExcelJS.Cell | undefined): string {
+export function cellText(cell: ExcelJS.Cell | undefined): string {
   const value = cell?.value;
   if (value === null || value === undefined) return '';
   if (typeof value === 'string') return value.trim();

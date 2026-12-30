@@ -18,6 +18,7 @@ import { getIndexSettings, getMediaSettings, getStorySettings } from '@/lib/sett
 import { purgeExpiredSessions } from '@/lib/auth/session';
 import { rebuildAllDailyStats } from '@/lib/stats';
 import { pruneStore } from '@/lib/media/prune';
+import { CAMPAIGN_SWEEP_INTERVAL_MS, sweepCampaigns } from '@/lib/campaigns/sweep';
 import { scheduleDueAccounts } from './scheduler';
 
 /**
@@ -258,6 +259,18 @@ const mediaTimer = setInterval(() => {
     .catch(() => undefined);
 }, MEDIA_PRUNE_INTERVAL_MS);
 
+/*
+ * دورة الحملات: الروابط المنتظرة، والربط التلقائي، وقراءة اليوم، والتقارير
+ * المجدولة. والفحص تزايدي، فالدورة التي لا جديد فيها استعلامٌ واحد لكلّ حملة.
+ */
+const campaignTimer = setInterval(() => {
+  void sweepCampaigns().then(({ approved, pending, reports }) => {
+    if (approved + pending + reports > 0) {
+      console.log(`[worker] الحملات: رُبط ${approved} منشوراً و${pending} للمراجعة، وأُعدّ ${reports} تقريراً`);
+    }
+  });
+}, CAMPAIGN_SWEEP_INTERVAL_MS);
+
 console.log('');
 console.log('  ⚙️  عامل المهام الخلفية يعمل');
 console.log(`  📥 طابور الاستخراج — تزامن ${CONCURRENCY}`);
@@ -266,6 +279,7 @@ console.log(`  🤖 مكنسة التصنيف التلقائي كل ${SWEEP_INTE
 console.log(`  🔎 مكنسة الفهرسة الدلالية كل ${INDEX_SWEEP_INTERVAL_MS / 60000} دقائق`);
 console.log(`  🧩 مكنسة تجميع الأحداث كل ${STORY_SWEEP_INTERVAL_MS / 60000} دقائق`);
 console.log(`  🖼️  مكنسة حفظ الصور كل ${MEDIA_SWEEP_INTERVAL_MS / 60000} دقائق`);
+console.log(`  📣 دورة الحملات كل ${CAMPAIGN_SWEEP_INTERVAL_MS / 60000} دقائق`);
 console.log('  🕒 فحص الجدولة كل دقيقة');
 console.log('');
 
@@ -279,6 +293,7 @@ async function shutdown(signal: string): Promise<void> {
   clearInterval(mediaCacheTimer);
   clearInterval(purgeTimer);
   clearInterval(mediaTimer);
+  clearInterval(campaignTimer);
   await Promise.allSettled([
     extractionWorker.close(),
     maintenanceWorker.close(),

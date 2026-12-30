@@ -44,6 +44,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   analysis: 'التصنيف بالذكاء الاصطناعي',
   assistant: 'المساعد الذكي',
   alerts: 'التنبيهات',
+  campaigns: 'الحملات الإعلامية',
 };
 
 /** ما يُعرض في الحقل — القيمة بنوعها لا بنصّها */

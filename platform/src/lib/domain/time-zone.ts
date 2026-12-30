@@ -117,3 +117,13 @@ export function endOfDay(key: string): Date {
   if (Number.isNaN(midnight)) return new Date(Number.NaN);
   return new Date(startOfDay(shiftDay(key, 1)).getTime() - 1);
 }
+
+/** قراءة عمود `DATE`: نظيرة `dayColumn` — مخزَّنٌ عند منتصف ليل غرينتش فلا يُزاح */
+export function columnKey(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+/** عدد الأيام من يومٍ إلى يوم، بطرفيهما */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((dayColumn(to).getTime() - dayColumn(from).getTime()) / DAY_MS) + 1;
+}

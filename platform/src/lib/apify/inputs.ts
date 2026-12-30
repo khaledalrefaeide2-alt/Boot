@@ -30,6 +30,12 @@ export interface BuildInputContext {
   overrides?: Record<string, unknown> | null;
   /** استبعاد الردود — افتراضه صحيح، ويُعطَّل من الإعدادات */
   excludeReplies?: boolean;
+  /**
+   * روابط منشورات بعينها بدل صفحة الحساب — لفيسبوك وإنستغرام.
+   *
+   * ولا تُمرَّر لإكس: مشغّله لا يجلب تغريدةً برابطها، فيُطلب يومُها.
+   */
+  postUrls?: string[] | null;
 }
 
 /** تاريخ بصيغة YYYY-MM-DD قبل عدد أيام محدد */
@@ -77,6 +83,9 @@ const requestUntil = (day: string) => shiftDay(day, 1);
 
 /** فيسبوك — apify/facebook-posts-scraper */
 function facebookInput(ctx: BuildInputContext): Record<string, unknown> {
+  if (ctx.postUrls?.length) {
+    return { startUrls: ctx.postUrls.map((url) => ({ url })), resultsLimit: ctx.postUrls.length };
+  }
   const input: Record<string, unknown> = {
     startUrls: [{ url: ctx.url }],
     resultsLimit: ctx.maxItems,
@@ -150,6 +159,10 @@ function xInput(ctx: BuildInputContext): Record<string, unknown> {
 
 /** إنستغرام — apify/instagram-scraper */
 function instagramInput(ctx: BuildInputContext): Record<string, unknown> {
+  if (ctx.postUrls?.length) {
+    // السقف هنا لكلّ رابط لا للمجموع
+    return { directUrls: ctx.postUrls, resultsType: 'posts', resultsLimit: 1, addParentData: false };
+  }
   const input: Record<string, unknown> = {
     directUrls: [ctx.url],
     // لا نطلب التعليقات إطلاقاً — المواصفة تستثنيها صراحةً
@@ -193,6 +206,11 @@ export function buildActorInput(ctx: BuildInputContext): Record<string, unknown>
   const builder = BUILDERS[ctx.platformCode] ?? genericInput;
   const base = builder(ctx);
   if (!ctx.overrides || Object.keys(ctx.overrides).length === 0) return base;
+  // الروابط المطلوبة لا يعلوها تجاوزٌ كُتب لسحب الصفحة، ولا نافذةٌ تُسقطها
+  if (ctx.postUrls?.length) {
+    const { onlyPostsNewerThan: _newer, onlyPostsOlderThan: _older, ...rest } = ctx.overrides;
+    return { ...rest, ...base };
+  }
   return { ...base, ...ctx.overrides };
 }
 

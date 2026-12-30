@@ -17,14 +17,14 @@ import { PLATFORM_TIME_LABEL, PLATFORM_TIME_ZONE } from '@/lib/domain/time-zone'
 /** أقصى عدد صفوف في ملف واحد — يحمي الذاكرة عند التصدير الكبير */
 const MAX_ROWS = 20_000;
 
-function styleHeader(row: ExcelJS.Row): void {
+export function styleHeader(row: ExcelJS.Row): void {
   row.font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
   row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF123A63' } };
   row.alignment = { vertical: 'middle', horizontal: 'right' };
   row.height = 22;
 }
 
-function applyRtl(sheet: ExcelJS.Worksheet): void {
+export function applyRtl(sheet: ExcelJS.Worksheet): void {
   sheet.views = [{ rightToLeft: true, state: 'frozen', ySplit: 1 }];
 }
 

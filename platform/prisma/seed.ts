@@ -114,6 +114,13 @@ const SETTINGS = [
     description: 'صفر يعني بلا سقف — التشغيل متاح حسب الحاجة. ارفع القيمة فوق الصفر لفرض حدّ.',
   },
   {
+    key: 'campaigns.urlDailyCap',
+    value: 50,
+    category: 'campaigns',
+    label: 'سقف روابط الحملات المستخرجة في اليوم',
+    description: 'كلّ رابطٍ غير موجود في المنصة سحبٌ مدفوع. هذا أقصى ما تُرسله الحملات كلّها إلى الاستخراج في اليوم بتوقيت دمشق. وصفرٌ يوقف الإرسال، ويبقى ربط الموجود متاحاً.',
+  },
+  {
     key: 'extraction.excludeReplies',
     value: true,
     category: 'extraction',

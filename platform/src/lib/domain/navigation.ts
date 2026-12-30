@@ -50,6 +50,7 @@ export const VIEWER_NAV: NavSection[] = [
         permission: PERMISSIONS.POSTS_VIEW,
       },
       { href: '/posts', label: 'المنشورات', icon: 'Newspaper', permission: PERMISSIONS.POSTS_VIEW },
+      { href: '/campaigns', label: 'الحملات الإعلامية', icon: 'Megaphone', permission: PERMISSIONS.CAMPAIGNS_VIEW },
       { href: '/reports', label: 'التقارير', icon: 'FileSpreadsheet', permission: PERMISSIONS.REPORTS_VIEW },
     ],
   },

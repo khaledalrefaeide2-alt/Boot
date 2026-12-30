@@ -45,6 +45,14 @@ export const PERMISSIONS = {
   REPORTS_EXPORT: 'reports.export',
   REPORTS_TEMPLATES: 'reports.templates',
 
+  CAMPAIGNS_VIEW: 'campaigns.view',
+  /** إنشاء الحملات وتعديلها وأرشفتها، وقواعدها وأهدافها وخطتها */
+  CAMPAIGNS_MANAGE: 'campaigns.manage',
+  /** ربط المنشورات بالحملات واعتمادها واستبعادها */
+  CAMPAIGNS_LINK: 'campaigns.link',
+  /** اعتماد التقرير يُثبّته إلى الأبد، فهو إذنٌ غير إذن إعداده */
+  CAMPAIGNS_REPORTS_APPROVE: 'campaigns.reports.approve',
+
   DASHBOARDS_SAVE: 'dashboards.save',
   ASSISTANT_USE: 'assistant.use',
   AUDIT_VIEW: 'audit.view',
@@ -69,6 +77,7 @@ const VIEWER_PERMISSIONS: Permission[] = [
   P.REPORTS_EXPORT,
   P.DASHBOARDS_SAVE,
   P.ASSISTANT_USE,
+  P.CAMPAIGNS_VIEW,
 ];
 
 /** صلاحيات المشرف — التشغيل والبيانات، بلا إدارة مستخدمين ولا إعدادات حساسة */
@@ -89,6 +98,9 @@ const SUPERVISOR_PERMISSIONS: Permission[] = [
   P.POSTS_CLASSIFY,
   P.TAXONOMY_MANAGE,
   P.REPORTS_TEMPLATES,
+  P.CAMPAIGNS_MANAGE,
+  P.CAMPAIGNS_LINK,
+  P.CAMPAIGNS_REPORTS_APPROVE,
   P.AUDIT_VIEW,
 ];
 

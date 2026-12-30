@@ -33,6 +33,8 @@ export interface MappedPost {
   shares: number;
   views: number;
   saves: number;
+  /** مقاييس لم يرسلها المشغّل — صفرُها «غير متاح» لا «صفر» */
+  missingMetrics: string[];
   hashtags: string[];
   /** عدد المتابعين إن أرجعه الـ Actor — يُحدَّث على مستوى الحساب */
   followersCount: number | null;
@@ -505,7 +507,7 @@ export function mapApifyItem(raw: unknown, platformCode: string): MappedPost | n
       'reactions.like',
       'stats.likes',
       'engagement.likes',
-    ]) ?? 0;
+    ]);
 
   const comments =
     pickNumber(source, [
@@ -515,7 +517,7 @@ export function mapApifyItem(raw: unknown, platformCode: string): MappedPost | n
       'replyCount',
       'stats.comments',
       'engagement.comments',
-    ]) ?? 0;
+    ]);
 
   const shares =
     pickNumber(source, [
@@ -525,7 +527,7 @@ export function mapApifyItem(raw: unknown, platformCode: string): MappedPost | n
       'retweetCount',
       'reshareCount',
       'stats.shares',
-    ]) ?? 0;
+    ]);
 
   const views =
     pickNumber(source, [
@@ -536,9 +538,13 @@ export function mapApifyItem(raw: unknown, platformCode: string): MappedPost | n
       'playCount',
       'impressions',
       'viewsCount',
-    ]) ?? 0;
+    ]);
 
-  const saves = pickNumber(source, ['saves', 'savesCount', 'bookmarkCount', 'saveCount']) ?? 0;
+  const saves = pickNumber(source, ['saves', 'savesCount', 'bookmarkCount', 'saveCount']);
+
+  const missingMetrics = Object.entries({ likes, comments, shares, views, saves })
+    .filter(([, value]) => value === null)
+    .map(([name]) => name);
 
   const authorName = pickString(source, [
     'author.name',
@@ -640,11 +646,12 @@ export function mapApifyItem(raw: unknown, platformCode: string): MappedPost | n
     videoUrl: resolvedVideoUrl,
     thumbnailUrl: thumbnailUrl ?? resolvedImageUrl,
     mediaUrls: allMediaUrls.length > 0 ? allMediaUrls : null,
-    likes,
-    comments,
-    shares,
-    views,
-    saves,
+    likes: likes ?? 0,
+    comments: comments ?? 0,
+    shares: shares ?? 0,
+    views: views ?? 0,
+    saves: saves ?? 0,
+    missingMetrics,
     hashtags,
     followersCount,
     authorAvatarUrl,

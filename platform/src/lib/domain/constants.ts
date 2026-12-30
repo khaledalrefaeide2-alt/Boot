@@ -182,6 +182,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   NEGATIVE_SENTIMENT_SPIKE: 'ارتفاع في المنشورات السلبية',
   KEYWORD_HIT: 'ظهور كلمة مفتاحية مهمة',
   USER_PENDING_APPROVAL: 'مستخدم بانتظار الموافقة',
+  CAMPAIGN: 'حملة إعلامية',
   SYSTEM: 'إشعار نظام',
 };
 

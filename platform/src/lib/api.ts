@@ -224,9 +224,10 @@ export function attachmentHeaders(
   fileName: string,
   asciiFallback: string,
   byteLength: number,
+  contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ): Record<string, string> {
   return {
-    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Type': contentType,
     'Content-Disposition':
       `attachment; filename="${asciiFallback}"; ` +
       `filename*=UTF-8''${encodeURIComponent(fileName)}`,

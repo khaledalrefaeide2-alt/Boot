@@ -69,3 +69,13 @@ export function scopeAllows(scope: AccountScope, accountId: string | null): bool
   if (!accountId) return false;
   return scope.includes(accountId);
 }
+
+/** نطاق مستخدمٍ بعينه — لما يعمل باسمه في الخلفية بلا جلسة. المعطّل لا نطاق له */
+export async function scopeOfUser(userId: string): Promise<AccountScope> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { status: true, accountAccess: true, accountAssignments: { select: { accountId: true } } },
+  });
+  if (user?.status !== 'ACTIVE') return [];
+  return user.accountAccess === 'ASSIGNED' ? user.accountAssignments.map((row) => row.accountId) : null;
+}

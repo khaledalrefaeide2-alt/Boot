@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { classifyTopic, detectKeywords, parseTopicRules } from '@/lib/analysis/classify';
 import { buildSearchText, normalizeArabic } from '@/lib/analysis/text';
 import type { MappedPost } from '@/lib/apify/mappers';
+import { linkKeyOf } from '@/lib/domain/post-link';
 
 export interface ImportResult {
   saved: number;
@@ -158,6 +159,7 @@ export async function importPosts(
       const data = {
         externalId: post.externalId,
         url: post.url,
+        linkKey: linkKeyOf(post.url),
         text: post.text,
         publishedAt: post.publishedAt,
         postType: post.postType,
@@ -175,6 +177,7 @@ export async function importPosts(
         views: post.views,
         saves: post.saves,
         engagementTotal,
+        missingMetrics: post.missingMetrics,
         hashtags: post.hashtags,
         detectedKeywords: matchedKeywords.map((k) => k.term),
         extractionRunId: context.extractionRunId,

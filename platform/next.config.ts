@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
   enablePrerenderSourceMaps: false,
   productionBrowserSourceMaps: false,
   // مكتبات خادمية بحتة يجب ألا تُحزَّم في حزمة العميل
-  serverExternalPackages: ['@prisma/client', 'bullmq', 'ioredis', 'exceljs', 'bcryptjs', 'pg'],
+  serverExternalPackages: ['@prisma/client', 'bullmq', 'ioredis', 'exceljs', 'bcryptjs', 'pg', 'docx', '@myriaddreamin/typst-ts-node-compiler'],
   /*
    * محسّن الصور مُطفأ، ومصادره البعيدة فارغة.
    *
