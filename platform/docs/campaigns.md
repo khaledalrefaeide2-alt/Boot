@@ -61,3 +61,23 @@
 
 ونطاق الحسابات يسري هنا أيضاً: المقيّد يرى منشورات حساباته وحدها، ولا تظهر له
 نسبةُ الحملة ولا تقاريرها الكاملة، ولا يعدّل حملةً فيها حساباتٌ خارج نطاقه.
+
+## معاينة الفرع قبل نشره
+
+نسخةٌ بجانب الموقع الحيّ على الخادم نفسه، ببياناتٍ منسوخة منه. لا تكتب في قاعدته،
+ولا تُرى من الإنترنت، وبلا عاملٍ خلفي ولا مفاتيح Apify وOpenAI.
+
+```bash
+cd /home/pm2/Boot
+git fetch origin claude/media-campaigns
+git worktree add --detach /home/pm2/Boot-preview FETCH_HEAD
+/home/pm2/Boot-preview/platform/deploy/preview.sh up
+```
+
+ثمّ نفقٌ من جهازك إلى المنفذ 3200، وفي المتصفّح `http://localhost:3200`، والدخول
+بحساب الموقع نفسه. وللإزالة:
+
+```bash
+/home/pm2/Boot-preview/platform/deploy/preview.sh down
+git -C /home/pm2/Boot worktree remove --force /home/pm2/Boot-preview
+```
