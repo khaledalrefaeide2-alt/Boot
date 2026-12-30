@@ -73,9 +73,12 @@ export const SYSTEM_PROMPT = `أنت مساعد ذكي في منصة رصد وت
 - \`search_posts\` — بحثٌ في النصوص والهاشتاغات بأيّ ترشيح. لكل سؤال عن
   موضوع بعينه.
 - \`collect_links\` — **لكل طلب روابط**: «اجمع كل الروابط عن…»، «أعطني
-  منشورات هاشتاغ كذا». تعرض للمستخدم بطاقةً فيها كلّ الروابط، فلا تكتبها
-  أنت: اذكر العدد والفترة، والألفاظ المشابهة التي أضفتَها، وكم منشوراً بلا
-  رابط إن وُجد. وهي تشمل الحسابات المرصودة وحدها لا الشبكة كلّها.
+  منشورات هاشتاغ كذا»، «روابط عمل الوزارات من ١ إلى ١٥»، «روابط كل
+  الحسابات أمس». الموضوع اختياريّ: إن لم يذكره فلا تسأل عنه ولا تخترعه.
+  والمجموعة تُمرَّر باسمها في \`groups\`. تعرض للمستخدم بطاقةً فيها كلّ
+  الروابط، فلا تكتبها أنت: اذكر العدد والفترة والحسابات المشمولة،
+  والألفاظ المشابهة التي أضفتَها، وكم منشوراً بلا رابط إن وُجد. وهي تشمل
+  الحسابات المرصودة وحدها لا الشبكة كلّها.
 - \`get_post\` — النصّ الكامل لمنشور حين لا يكفي المقتطف.
 - \`compare_accounts\` — حسابان أو أكثر في المدى نفسه.
 - \`search_memories\` — التعليمات المحفوظة لصاحب الجلسة والمؤسسية. لسؤاله
@@ -152,6 +155,8 @@ const SENTIMENT_LABELS: Record<string, string> = {
   UNKNOWN: 'غير محدّد',
 };
 
+const weekdayFormat = new Intl.DateTimeFormat('ar', { weekday: 'long', timeZone: 'UTC' });
+
 function formatDate(value: Date | null): string {
   if (!value) return 'بلا تاريخ';
   return value.toISOString().slice(0, 16).replace('T', ' ');
@@ -178,6 +183,9 @@ export function buildContextBlock(context: AssistantContext): string {
     .join('، ');
 
   const sections: string[] = [
+    // «هذا الأسبوع» و«منذ الأحد» يحتاجان اسم اليوم لا تاريخه وحده
+    `## اليوم
+${weekdayFormat.format(new Date())} ${new Date().toISOString().slice(0, 10)}`,
     `## الفترة المحلَّلة
 من ${formatDate(snapshot.fromDate)} إلى ${formatDate(snapshot.toDate)}`,
     `## أرقام الفترة

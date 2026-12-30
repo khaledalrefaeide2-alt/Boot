@@ -21,7 +21,9 @@ export const postFiltersSchema = z.object({
   platformId: z.union([z.string(), z.array(z.string())]).optional(),
   accountId: z.union([z.string(), z.array(z.string())]).optional(),
   /** مجموعة الحسابات — تُطبَّق عبر الحساب لا عبر المنشور */
-  groupId: z.string().trim().max(64).optional(),
+  groupId: z
+    .union([z.string().trim().max(64), z.array(z.string().trim().max(64)).max(50)])
+    .optional(),
   keywordId: z.string().trim().max(64).optional(),
   /** كيان مذكور في المنشور — شخص أو مؤسسة أو مكان */
   entityId: z.string().trim().max(64).optional(),

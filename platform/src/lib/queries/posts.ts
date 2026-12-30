@@ -32,6 +32,7 @@ export function buildPostWhere(
   });
 
   const platformIds = toArray(filters.platformId);
+  const groupIds = toArray(filters.groupId);
   // الحصر على تقاطع ما طُلب مع ما هو مسموح، فلا يُتجاوز النطاق بمعامل طلب
   const accountIds = intersectScope(scope, toArray(filters.accountId));
 
@@ -67,7 +68,7 @@ export function buildPostWhere(
      *
      * والتكلفة مقبولة: accounts.groupId مفهرس، والانضمام على مفتاح أجنبي.
      */
-    ...(filters.groupId ? { account: { groupId: filters.groupId } } : {}),
+    ...(groupIds.length > 0 ? { account: { groupId: { in: groupIds } } } : {}),
   };
 
   /*

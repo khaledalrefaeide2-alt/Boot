@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { api, ApiClientError, buildQuery } from '@/lib/api-client';
 import { useCan } from '@/lib/auth/permissions-client';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import type { LinkCollection, LinkView } from '@/lib/domain/link-collection';
+import { linkViewParams, type LinkCollection, type LinkView } from '@/lib/domain/link-collection';
 import { arabicPlural, cn, formatDate, formatNumber, safeExternalUrl } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
@@ -44,7 +44,7 @@ export function LinksCard({ collection }: { collection: LinkCollection }) {
 
   const { filters, views } = collection;
   const view = views[selected] ?? views[0]!;
-  const params = { ...filters, q: view.q };
+  const params = linkViewParams(collection, view);
 
   const query = useInfiniteQuery({
     queryKey: ['assistant-links', params],
@@ -79,7 +79,7 @@ export function LinksCard({ collection }: { collection: LinkCollection }) {
       setCopied(true);
       toast.success(
         `نُسخ ${formatNumber(urls.length)} ${linksWord(urls.length)}`,
-        truncated ? 'هذا أقصى ما يُنسخ دفعةً واحدة. للباقي نزّل ملف Excel أو ضيّق الفترة.' : undefined,
+        truncated ? 'هذا أقصى ما يُنسخ دفعةً واحدة. للباقي ضيّق الفترة.' : undefined,
       );
     } catch {
       const failure = await request.then(() => null, (error: unknown) => error);
@@ -103,13 +103,19 @@ export function LinksCard({ collection }: { collection: LinkCollection }) {
           روابط المنشورات <span className="num">({formatNumber(total)})</span>
         </h3>
         <p className="text-xs text-muted-foreground">
+          {collection.accounts && <>{collection.accounts} · </>}
           <Period filters={filters} />
         </p>
       </header>
 
       {views.length > 1 && (
         <div className="space-y-2 border-b border-border px-3 py-2.5">
-          <Chips items={asked} selected={selected} onSelect={select} />
+          <Chips
+            label={views.some((item) => item.kind === 'group') ? 'تصفية حسب المجموعة' : 'تصفية حسب اللفظ'}
+            items={asked}
+            selected={selected}
+            onSelect={select}
+          />
           {similar.length > 0 && <Chips label="ألفاظ مشابهة" items={similar} selected={selected} onSelect={select} />}
         </div>
       )}
@@ -131,8 +137,8 @@ export function LinksCard({ collection }: { collection: LinkCollection }) {
             تنزيل Excel
           </LinkButton>
         )}
-        {/* شاشة المنشورات تقبل حساباً واحداً؛ ورابطٌ بأوّل حسابين يعرض نصف ما في البطاقة */}
-        {(filters.accountId?.length ?? 0) < 2 && (
+        {/* شاشة المنشورات تقبل حساباً واحداً ومجموعةً واحدة؛ ورابطٌ بأوّل اثنين يعرض نصف ما في البطاقة */}
+        {(params.accountId?.length ?? 0) < 2 && (params.groupId?.length ?? 0) < 2 && (
           <LinkButton variant="ghost" size="sm" href={buildQuery('/posts', params)}>
             <Newspaper aria-hidden />
             فتح في المنشورات
@@ -155,7 +161,7 @@ export function LinksCard({ collection }: { collection: LinkCollection }) {
           }
         />
       ) : posts.length === 0 ? (
-        <p className="px-3 py-6 text-center text-sm text-muted-foreground">لا منشورات بهذا اللفظ.</p>
+        <p className="px-3 py-6 text-center text-sm text-muted-foreground">لا منشورات في هذا الاختيار.</p>
       ) : (
         <div className="max-h-80 overflow-y-auto" tabIndex={0} role="region" aria-label="قائمة الروابط">
           <ol className="divide-y divide-border">
@@ -229,12 +235,12 @@ function Period({ filters }: { filters: LinkCollection['filters'] }) {
 }
 
 function Chips({
-  label = 'تصفية حسب اللفظ',
+  label,
   items,
   selected,
   onSelect,
 }: {
-  label?: string;
+  label: string;
   items: { item: LinkView; index: number }[];
   selected: number;
   onSelect: (index: number) => void;

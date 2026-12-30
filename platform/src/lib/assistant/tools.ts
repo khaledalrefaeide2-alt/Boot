@@ -630,7 +630,7 @@ export const ASSISTANT_TOOLS = [
     type: 'function' as const,
     name: 'collect_links',
     description:
-      'يجمع روابط كل المنشورات المطابقة لكلمة أو عبارة أو هاشتاغ وما يشابهها، بلا سقف الخمسين، ويعرضها للمستخدم في بطاقة تحت الجواب (نسخ الكل وExcel). استعملها كلّما طلب روابط أو «كل» المنشورات عن شيء، لا search_posts.',
+      'يجمع روابط كل المنشورات بلا سقف الخمسين ويعرضها للمستخدم في بطاقة تحت الجواب (نسخ الكل وExcel): في أي فترة، ولكل الحسابات أو لمجموعات (فئات) منها أو لحسابات بعينها، عن موضوع أو بلا موضوع. «روابط العمل» و«روابط ما نُشر» تعني كل المنشورات، فلا terms فيها. استعملها كلّما طلب روابط أو «كل» المنشورات، لا search_posts.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -638,7 +638,8 @@ export const ASSISTANT_TOOLS = [
         terms: {
           type: 'array',
           items: { type: 'string' },
-          description: 'ما طلبه المستخدم بلفظه، كل كلمة أو عبارة أو هاشتاغ عنصراً. يكفي أن يطابق المنشور واحداً منها.',
+          description:
+            'الموضوع إن ذكره المستخدم، بلفظه: كل كلمة أو عبارة أو هاشتاغ عنصراً، ويكفي أن يطابق المنشور واحداً منها. اتركها فارغة حين يطلب كل الروابط بلا موضوع. ولا تضع فيها اسم مجموعة ولا حساب ولا فترة.',
         },
         similar: {
           type: 'array',
@@ -651,13 +652,26 @@ export const ASSISTANT_TOOLS = [
           items: { type: 'string' },
           description: 'حتى ٣ ألفاظ يجب أن ترد كلّها أيضاً، كاسم مدينة حين يُطلب «الكهرباء في حلب».',
         },
-        from: { type: 'string', description: 'YYYY-MM-DD — بلا from وto يشمل كل ما في القاعدة' },
-        to: { type: 'string', description: 'YYYY-MM-DD' },
-        accountIds: { type: 'array', items: { type: 'string' } },
+        from: {
+          type: 'string',
+          description:
+            'YYYY-MM-DD، أول يوم في الفترة. «أمس» و«هذا الأسبوع» وما شابه تُحسب من تاريخ اليوم المرفق. وبلا from وto يشمل كل ما في القاعدة.',
+        },
+        to: { type: 'string', description: 'YYYY-MM-DD، آخر يوم في الفترة داخلاً فيها' },
+        groups: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'أسماء مجموعات (فئات) الحسابات كما ذكرها المستخدم، مثل «وزارات». لا تحتاج معرّفات. اتركها فارغة لكل الحسابات.',
+        },
+        accountIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'معرّفات من list_accounts حين يسمّي المستخدم حسابات بعينها',
+        },
         platformCode: { type: 'string' },
         sentiment: { type: 'string', enum: ['POSITIVE', 'NEGATIVE', 'NEUTRAL', 'UNKNOWN'] },
       },
-      required: ['terms'],
     },
   },
   {

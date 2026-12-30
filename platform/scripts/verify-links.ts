@@ -12,7 +12,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { buildSearchText } from '../src/lib/analysis/text';
-import { linkCollectionSchema, readLinkCollections, type LinkCollection } from '../src/lib/domain/link-collection';
+import {
+  linkCollectionSchema,
+  linkViewParams,
+  readLinkCollections,
+  type LinkCollection,
+} from '../src/lib/domain/link-collection';
 import { parseSearchTerms } from '../src/lib/domain/search-terms';
 
 const url = process.env.VERIFY_DATABASE_URL;
@@ -31,6 +36,8 @@ interface Result {
   error?: string;
   matched: number;
   postsWithoutLink: number;
+  accounts: string;
+  byGroup: { group: string; posts: number }[];
   period: unknown;
   askedTerms: { term: string; posts: number }[];
   similarTerms: { term: string; posts: number }[];
@@ -101,7 +108,7 @@ async function main() {
     const replay = (collection: LinkCollection, view = 0, scope: string[] | null = null) =>
       prisma.post.count({
         where: buildPostWhere(
-          postFiltersSchema.parse({ ...collection.filters, q: collection.views[view]!.q }),
+          postFiltersSchema.parse(linkViewParams(collection, collection.views[view]!)),
           scope as never,
         ),
       });
@@ -148,8 +155,78 @@ async function main() {
     const scoped = await collect({ terms: [word] }, [other.id]);
     check('ومن ضاق نطاقه لا يجمع إلا منه', scoped.result.matched === 1);
     const stolen = await collect({ terms: [word], accountIds: [mine.id] }, [other.id]);
-    check('ولا بطلب حسابٍ خارجه', stolen.result.matched === 0 && stolen.shown.length === 0);
+    check('ولا بطلب حسابٍ خارجه', Boolean(stolen.result.error) && stolen.shown.length === 0);
     check('والبطاقة المحفوظة تُعاد بنطاق فاتحها', (await replay(plain.shown[0]!, 0, [other.id])) === 1);
+
+    // ── بلا موضوع: كلّ ما نُشر في فترة، من مجموعات أو من الكل ──
+    const week = { from: '2031-01-05', to: '2031-01-11' };
+    const [first, second, loose] = await Promise.all([account('g1'), account('g2'), account('g3')]);
+    const [ministries, eliteX] = await Promise.all(
+      [`وزارات ${tag}`, `النخبة ${tag} تويتر`].map((name, index) =>
+        prisma.accountGroup.create({ data: { code: `${tag}-${index}`, name, sortOrder: index } }),
+      ),
+    );
+    const eliteFacebook = await prisma.accountGroup.create({
+      data: { code: `${tag}-2`, name: `النخبة ${tag} فيسبوك`, sortOrder: 2 },
+    });
+    await prisma.account.update({ where: { id: first.id }, data: { groupId: ministries!.id } });
+    await prisma.account.update({ where: { id: second.id }, data: { groupId: eliteX!.id } });
+    await prisma.post.createMany({
+      data: [
+        row('خبر الوزارة', { accountId: first.id, at: new Date('2031-01-05T00:00:00Z') }),
+        row('خبر آخر للوزارة', { accountId: first.id, at: new Date('2031-01-11T23:30:00Z') }),
+        row('قبل الفترة', { accountId: first.id, at: new Date('2031-01-04T23:59:00Z') }),
+        row('بعد الفترة', { accountId: first.id, at: new Date('2031-01-12T00:00:00Z') }),
+        row('تغريدة', { accountId: second.id, at: new Date('2031-01-07T10:00:00Z') }),
+        row('حساب بلا مجموعة', { accountId: loose.id, at: new Date('2031-01-08T10:00:00Z') }),
+        row('مخفي', { accountId: loose.id, at: new Date('2031-01-08T10:00:00Z'), isHidden: true }),
+      ],
+    });
+
+    const every = await collect(week);
+    check('بلا لفظٍ تُجمع كل منشورات الفترة، ويومُ آخرها داخلٌ فيها', every.result.matched === 4, `وجد ${every.result.matched}`);
+    check('ومنها ما لا مجموعة لحسابه', every.result.accounts === 'كل الحسابات');
+    check(
+      'ولكل مجموعةٍ نشرت شريحةٌ بعددها',
+      JSON.stringify(every.result.byGroup) ===
+        JSON.stringify([{ group: ministries!.name, posts: 2 }, { group: eliteX!.name, posts: 1 }]),
+      JSON.stringify(every.result.byGroup),
+    );
+    check(
+      'والشريحة حين تُفتح تعيد مجموعتها وحدها',
+      (await Promise.all(every.shown[0]!.views.map((_, index) => replay(every.shown[0]!, index)))).join() === '4,2,1',
+    );
+    check('ونصٌّ فارغ في حقلٍ كأنه لم يُكتب', (await collect({ ...week, terms: [''], groups: [' '], accountIds: [''] })).result.matched === 4);
+
+    const one = await collect({ ...week, groups: [`مجموعة الوزارات ${tag}`] });
+    check('والمجموعة تُعرف باسمها ولو سبقته «مجموعة» و«ال»', one.result.matched === 2 && one.shown[0]!.views.length === 1);
+    check('واسمها على البطاقة', one.shown[0]!.accounts === ministries!.name, one.shown[0]!.accounts);
+    const elite = await collect({ ...week, groups: [`النخبة ${tag}`] });
+    check(
+      'واسمٌ جامع يشمل مجموعاته كلّها، ومن لم تنشر يظهر صفرها',
+      JSON.stringify(elite.result.byGroup) ===
+        JSON.stringify([{ group: eliteX!.name, posts: 1 }, { group: eliteFacebook.name, posts: 0 }]),
+      JSON.stringify(elite.result.byGroup),
+    );
+    const two = await collect({ ...week, groups: [ministries!.name, eliteX!.name] });
+    const onPlatform = await collect({ ...week, platformCode: tag });
+    check('والمنصّة إن حُدّدت تُذكر معها', onPlatform.shown[0]!.accounts === `كل الحسابات · ${tag}`, onPlatform.shown[0]!.accounts);
+    check('ومجموعتان معاً', two.result.matched === 3 && (await replay(two.shown[0]!)) === 3);
+    const topic = await collect({ ...week, groups: [ministries!.name], terms: ['آخر'] });
+    check('والموضوع داخل مجموعةٍ وفترة', topic.result.matched === 1);
+    const named = await collect({ ...week, accountIds: [first.id, loose.id] });
+    check('وحساباتٌ بعينها بأسمائها على البطاقة', named.result.matched === 3 && named.shown[0]!.accounts!.includes(loose.name));
+
+    const unknown = await collect({ ...week, groups: [`لاوجود${tag}`] });
+    check('ومجموعةٌ مجهولة تُردّ بأسماء الموجود، لا بصفر', Boolean(unknown.result.error?.includes(ministries!.name)));
+    check('ومعرّفٌ مجهول يُقال ولا يُسقَط صامتاً', Boolean((await collect({ ...week, accountIds: [first.id, 'اسم حساب'] })).result.error));
+    check('وفترةٌ معكوسة كذلك', Boolean((await collect({ from: week.to, to: week.from })).result.error));
+    check(
+      'ومن ضاق نطاقه يجمع «كل الحسابات» من نطاقه وحده',
+      (await collect(week, [second.id])).result.matched === 1 &&
+        (await collect({ ...week, groups: [ministries!.name] }, [second.id])).result.matched === 0,
+    );
+    check('والبطاقة المحفوظة بالمجموعة تُعاد بنطاق فاتحها', (await replay(one.shown[0]!, 0, [second.id])) === 0);
 
     // ── مدخلات النموذج ──
     const symbols = await collect({ terms: [`-${word}|"س`, '⚡', ''] });
@@ -158,7 +235,7 @@ async function main() {
       symbols.shown.every((item) => parseSearchTerms(item.views[0]!.q).exclude.length === 0) &&
         (await collect({ terms: [`-${word}`] })).result.matched === 6,
     );
-    check('وبلا لفظٍ خطأٌ يُقرأ لا كلُّ المنشورات', Boolean((await collect({ terms: ['#', '⚡'] })).result.error));
+    check('ولفظٌ لا يصلح خطأٌ يُقرأ لا كلُّ المنشورات', Boolean((await collect({ terms: ['#', '⚡'] })).result.error));
     check('ومنصّة مجهولة كذلك', Boolean((await collect({ terms: [word], platformCode: 'zz' })).result.error));
     check('وتاريخٌ مشوَّه كذلك', Boolean((await collect({ terms: [word], from: 'أمس' })).result.error));
     const long = await collect({
@@ -175,6 +252,7 @@ async function main() {
   } finally {
     await prisma.post.deleteMany({ where: { platformId: platform.id } });
     await prisma.account.deleteMany({ where: { platformId: platform.id } });
+    await prisma.accountGroup.deleteMany({ where: { code: { startsWith: `${tag}-` } } });
     await prisma.platform.delete({ where: { id: platform.id } });
     await prisma.$disconnect();
   }
