@@ -141,7 +141,8 @@ export function RankedBars({
               <span
                 className="h-3.5 shrink-0 rounded-e-[4px] transition-[width] duration-500 ease-out"
                 style={{
-                  width: row.value > 0 ? `max(3px, calc(${share}% - 3.5rem))` : 0,
+                  // مكان الرقم يُقتطع من المسار لا من كلّ شريط، وإلا قصُر الصغير أكثر من نسبته
+                  width: row.value > 0 ? `max(3px, calc((100% - 3.5rem) * ${share / 100}))` : 0,
                   backgroundColor: row.color ?? color,
                 }}
               />
@@ -200,6 +201,8 @@ export function TimeBars({
             />
             <YAxis
               orientation="right"
+              // في صفحةٍ من اليمين «end» طرفُ النصّ الأيسر، فيمتدّ خارج الرسم لا فوقه
+              textAnchor="end"
               tickFormatter={axisNumberFormatter}
               tick={{ fill: CHART_AXIS, fontSize: 11 }}
               tickLine={false}
@@ -266,6 +269,8 @@ export function TimeArea({
           />
           <YAxis
             orientation="right"
+            // في صفحةٍ من اليمين «end» طرفُ النصّ الأيسر، فيمتدّ خارج الرسم لا فوقه
+            textAnchor="end"
             tickFormatter={axisNumberFormatter}
             tick={{ fill: CHART_AXIS, fontSize: 11 }}
             tickLine={false}

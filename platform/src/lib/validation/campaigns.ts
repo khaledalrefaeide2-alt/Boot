@@ -137,9 +137,10 @@ export const urlDecisionSchema = z.discriminatedUnion('action', [
 
 export const kpiValueSchema = z.object({
   kpiId: cuidSchema,
+  /** `null` تمحو القيمة: «غير متاح» لا صفر */
   value: z.coerce.number({ message: 'القيمة رقم' }).min(0, 'القيمة لا تكون سالبة').max(1e15).nullable(),
-  source: requiredString('مصدر القيمة', 200),
-});
+  source: optionalString(200),
+}).refine(({ value, source }) => value === null || source, { message: 'مصدر القيمة مطلوب', path: ['source'] });
 
 // ══════════ خطة العمل ══════════
 

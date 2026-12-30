@@ -32,8 +32,8 @@ export function KpiTable({ campaign, canManage }: { campaign: CampaignDetail; ca
             {campaign.kpis.map((kpi) => (
               <TR key={kpi.id}>
                 <TD className="min-w-44"><span className="font-medium">{kpi.label}</span><p className="mt-0.5 text-xs text-muted-foreground">{kpi.formula}</p></TD>
-                <TD className="num whitespace-nowrap font-bold">{kpi.value === null ? <span className="font-normal text-muted-foreground">{MISSING}</span> : formatNumber(Math.round(kpi.value * 10) / 10)}</TD>
-                <TD className="num whitespace-nowrap">{formatNumber(kpi.target)} <span className="text-xs text-muted-foreground">{kpi.unit}</span></TD>
+                <TD className="num text-end whitespace-nowrap font-bold">{kpi.value === null ? <span className="font-normal text-muted-foreground">{MISSING}</span> : formatNumber(Math.round(kpi.value * 10) / 10)}</TD>
+                <TD className="whitespace-nowrap"><span className="num">{formatNumber(kpi.target)}</span> <span className="text-xs text-muted-foreground">{kpi.unit}</span></TD>
                 <TD className="min-w-36">
                   {kpi.percent === null ? <span className="text-xs text-muted-foreground">لا تُحسب</span> : (
                     <div className="space-y-1"><span className="num text-sm font-bold">{formatPercent(kpi.percent)}</span><ProgressBar percent={kpi.percent} label={`تحقّق ${kpi.label}`} /></div>

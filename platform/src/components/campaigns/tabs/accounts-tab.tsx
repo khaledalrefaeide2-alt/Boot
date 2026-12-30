@@ -62,10 +62,10 @@ export function AccountsTab({ campaign, canManage }: { campaign: CampaignDetail;
                     <TD className="min-w-52"><span className="flex items-center gap-2.5"><AccountAvatar size="sm" name={row.name} src={row.avatarUrl} mediaKey={row.avatarKey} /><span className="font-medium">{row.name}</span></span></TD>
                     <TD className="text-xs">{row.platform.name}</TD>
                     <TD>{row.role ? <Badge size="sm" tone={row.role === ACCOUNT_ROLE.OFFICIAL ? 'primary' : 'info'}>{row.role}</Badge> : <Badge size="sm">خارج القائمة</Badge>}</TD>
-                    <TD className="num">{formatNumber(row.totals.posts)}</TD>
-                    <TD className="num">{formatNumber(row.totals.originals)}</TD>
-                    <TD className="num font-semibold">{row.totals.posts === 0 ? '—' : metricText(row.totals.engagement)}</TD>
-                    <TD className="num">{row.totals.posts === 0 ? '—' : metricText(row.totals.views)}</TD>
+                    <TD className="num text-end">{formatNumber(row.totals.posts)}</TD>
+                    <TD className="num text-end">{formatNumber(row.totals.originals)}</TD>
+                    <TD className="num text-end font-semibold">{row.totals.posts === 0 ? '—' : metricText(row.totals.engagement)}</TD>
+                    <TD className="num text-end">{row.totals.posts === 0 ? '—' : metricText(row.totals.views)}</TD>
                     <TD className="whitespace-nowrap text-xs text-muted-foreground">{row.lastExtractedAt ? formatPublishedAt(row.lastExtractedAt) : '—'}</TD>
                   </TR>
                 ))}

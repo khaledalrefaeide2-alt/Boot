@@ -110,7 +110,7 @@ export function ReportEditor({ campaignId, reportId }: { campaignId: string; rep
                 <div key={key} className="space-y-1.5">
                   {editable ? <Textarea label={NARRATIVE_LABELS[key]} rows={key === 'summary' ? 7 : 5} maxLength={6000} value={values[key]} onChange={(event) => edit({ [key]: event.target.value })} />
                     : <><h3 className="text-sm font-bold text-heading">{NARRATIVE_LABELS[key]}</h3><p className="whitespace-pre-line text-sm leading-7">{report.narrative[key].text || '—'}</p></>}
-                  <p className="flex items-center gap-1 text-xs text-muted-foreground">{report.narrative[key].ai && <Sparkles className="h-3 w-3" aria-hidden />}{narrativeOrigin(report.narrative[key])}</p>
+                  {report.narrative[key].text && <p className="flex items-center gap-1 text-xs text-muted-foreground">{report.narrative[key].ai && <Sparkles className="h-3 w-3" aria-hidden />}{narrativeOrigin(report.narrative[key])}</p>}
                 </div>
               ))}
               {editable && (draft || unreviewed) && (

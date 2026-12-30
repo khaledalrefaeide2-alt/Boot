@@ -54,6 +54,7 @@
     "verify:labels": "tsx --conditions=react-server scripts/verify-labels.ts",
     "verify:classify": "tsx --conditions=react-server scripts/verify-classify.ts",
     "verify:links": "tsx --conditions=react-server scripts/verify-links.ts",
+    "verify:campaigns": "tsx --conditions=react-server scripts/verify-campaigns.ts",
     "verify:schedule": "tsx --conditions=react-server scripts/verify-schedule.ts",
     "verify:queue": "tsx --conditions=react-server scripts/verify-queue.ts",
     "verify:worker": "tsx --conditions=react-server scripts/verify-worker.ts",

@@ -200,7 +200,7 @@ export function CampaignForm({ campaign }: { campaign?: CampaignDetail }) {
                 <Input label="اسم المؤشر" maxLength={80} value={kpi.label} onChange={(event) => update({ label: event.target.value })} />
                 <Input label="المستهدف" type="number" min={0} step="any" inputMode="decimal" dir="ltr" value={kpi.target} onChange={(event) => update({ target: event.target.value })} />
                 <Input label="الوحدة" maxLength={30} value={kpi.unit} onChange={(event) => update({ unit: event.target.value })} />
-                <Button type="button" variant="ghost" size="icon" className="self-end text-danger" aria-label={`حذف مؤشر ${kpi.label || 'جديد'}`} onClick={() => set({ kpis: form.kpis.filter((_, at) => at !== index) })}>
+                <Button type="button" variant="ghost" size="icon" className="text-danger xl:mt-[1.625rem]" aria-label={`حذف مؤشر ${kpi.label || 'جديد'}`} onClick={() => set({ kpis: form.kpis.filter((_, at) => at !== index) })}>
                   <Trash2 aria-hidden />
                 </Button>
               </div>

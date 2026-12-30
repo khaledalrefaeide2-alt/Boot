@@ -55,9 +55,12 @@ export function CampaignDetailView({ id, userId }: { id: string; userId: string 
 
   return (
     <>
-      <div className="mb-5 aspect-[3/1] max-h-64 w-full overflow-hidden rounded-card bg-brand-900 sm:aspect-[5/1]">
-        <CampaignCover id={campaign.id} coverKey={campaign.coverKey} eager />
-      </div>
+      {/* الغلاف في النظرة العامة وحدها: في بقيّة الأقسام يدفع العمل إلى أسفل الشاشة */}
+      {tab === 'overview' && (
+        <div className="mb-5 aspect-[3/1] max-h-56 w-full overflow-hidden rounded-card bg-brand-900 sm:aspect-[6/1]">
+          <CampaignCover id={campaign.id} coverKey={campaign.coverKey} eager />
+        </div>
+      )}
       <PageHeader
         eyebrow="الحملات الإعلامية" title={campaign.name}
         description={[campaign.department, campaign.manager && `المسؤول: ${campaign.manager.name}`].filter(Boolean).join(' · ') || undefined}

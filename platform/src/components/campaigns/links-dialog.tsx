@@ -118,7 +118,7 @@ export function LinksDialog({ campaignId, onClose }: { campaignId: string; onClo
               <TBody>
                 {preview.rows.map((row) => (
                   <TR key={row.line}>
-                    <TD className="num">{row.line}</TD>
+                    <TD className="num text-end">{row.line}</TD>
                     <TD className="max-w-72">
                       {row.text && <span className="line-clamp-2 text-sm">{row.text}</span>}
                       <span dir="ltr" className="block truncate text-start text-xs text-muted-foreground" title={row.input}>{truncate(row.url ?? row.input, 70)}</span>
@@ -169,9 +169,9 @@ export function LinksDialog({ campaignId, onClose }: { campaignId: string; onClo
 
 function Outcome({ result }: { result: SubmitResult }) {
   const lines = [
-    ['رُبط بالحملة', result.links.linked + result.links.approved], ['مرتبط من قبل', result.links.already], ['أُرسل إلى الاستخراج', result.queued],
+    ['رُبط بالحملة', result.links.linked + result.links.approved], ['أُرسل إلى الاستخراج', result.queued],
     ['بانتظار موافقة الاستخراج', result.needsApproval], ['بانتظار تحديد الحساب', result.needsAccount], ['مكرر', result.duplicates],
-    ['غير صالح', result.invalid], ['مطلوب من قبل', result.already], ['مستبعد ولم يُعد', result.links.excluded.length],
+    ['غير صالح', result.invalid], ['مرتبط أو مطلوب من قبل', result.already + result.links.already], ['مستبعد ولم يُعد', result.links.excluded.length],
   ] as const;
   return (
     <div className="space-y-4">

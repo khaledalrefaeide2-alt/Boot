@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, CalendarRange, CheckCheck, Eye, Flame, Megaphone, Newspaper, NotebookPen, Pencil, Plus, Search, UsersRound } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
-import { CampaignCover, errorText, metricText, Period, ProgressBar, useCampaignMutation } from '@/components/campaigns/shared';
+import { CampaignCover, errorText, metricText, MISSING, Period, ProgressBar, useCampaignMutation } from '@/components/campaigns/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/button-group';
@@ -68,8 +68,8 @@ export function CampaignsClient({ canManage }: { canManage: boolean }) {
             label="منشورات الحملات" value={summary.posts} icon={METRIC_ICONS.posts}
             hint={summary.shared > 0 ? `منها ${formatNumber(summary.shared)} في أكثر من حملة، وعُدّ مرة واحدة` : undefined}
           />
-          <StatCard label="المشاهدات المعلنة" value={summary.views ?? 'غير متاح'} icon={METRIC_ICONS.views} compact />
-          <StatCard label="التفاعل" value={summary.engagement ?? 'غير متاح'} icon={METRIC_ICONS.engagement} compact />
+          <StatCard label="المشاهدات المعلنة" value={summary.views ?? MISSING} icon={METRIC_ICONS.views} compact />
+          <StatCard label="التفاعل" value={summary.engagement ?? MISSING} icon={METRIC_ICONS.engagement} compact />
         </StatGrid>
       ) : query.isPending && <SkeletonCards count={4} className="mb-4" />}
 

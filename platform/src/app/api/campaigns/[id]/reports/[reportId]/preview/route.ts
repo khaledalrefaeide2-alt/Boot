@@ -13,11 +13,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     const { campaign, scope } = await readCampaign(PERMISSIONS.CAMPAIGNS_VIEW, params);
     const report = await requireReport(campaign.id, (await params).reportId, scope);
     const etag = `"${report.id}-${report.updatedAt.getTime()}"`;
-    const headers = {
-      ETag: etag, 'Cache-Control': 'private, no-cache',
-      // ملفٌّ مستقلّ لو فُتح في تبويبه: بلا نصوص برمجية ولا طلبات
-      'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
-    };
+    // وسياسة المحتوى من `next.config.ts` كبقيّة الردود: لا نصّ برمجياً ولو فُتح الملف في تبويبه
+    const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
     if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
     const { view, snapshot } = await loadReportView(report);
     return new Response(await renderReportSvg(view, snapshot), { headers: { ...headers, 'Content-Type': 'image/svg+xml; charset=utf-8' } });

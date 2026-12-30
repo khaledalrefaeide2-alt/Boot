@@ -10,7 +10,7 @@ import { NARRATIVE_LABELS, narrativeOrigin, type NarrativeKey, type ReportHeader
  */
 export const MISSING = 'غير متاح';
 const value = (input: number | null) => (input === null ? MISSING : formatNumber(Math.round(input)));
-const lines = (text: string | null) => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+const lines = (text: string | null) => (text ?? '').split('\n').map((line) => line.trim().replace(/^[-*•]\s+/, '• ')).filter(Boolean);
 
 export interface ReportBucket { label: string; posts: number; engagement: number }
 
@@ -83,7 +83,7 @@ export function buildReportView(snapshot: ReportSnapshot, narrative: ReportNarra
       name: campaign.name,
       hasCover: campaign.cover !== null,
       description: lines(campaign.description),
-      objectives: lines(campaign.objectives),
+      objectives: lines(campaign.objectives).map((line) => line.replace(/^• |^\d+[.)-]\s*/, '')),
       facts: [
         ['مدة الحملة', `${formatDate(campaign.startDate)} – ${formatDate(campaign.endDate)}`],
         ['الحالة', campaign.status],

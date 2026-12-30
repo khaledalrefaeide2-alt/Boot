@@ -102,7 +102,7 @@ export function PlanTab({ campaign, canManage }: { campaign: CampaignDetail; can
                     <TD className="text-xs">{phaseName(material.phaseId)}</TD>
                     <TD className="text-xs">{material.assignee?.name ?? '—'}</TD>
                     <TD className="whitespace-nowrap text-xs"><DueDate date={material.dueDate} done={material.status === 'READY' || material.status === 'PUBLISHED'} /></TD>
-                    <TD className="num">{formatNumber(material.posts)}</TD>
+                    <TD className="num text-end">{formatNumber(material.posts)}</TD>
                     {canManage && (
                       <TD>
                         <RowActions actions={[

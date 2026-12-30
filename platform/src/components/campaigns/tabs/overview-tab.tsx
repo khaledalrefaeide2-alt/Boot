@@ -2,7 +2,6 @@
 
 import { AlertTriangle, CheckCheck, Hourglass, Link2, ListTodo } from 'lucide-react';
 import Link from 'next/link';
-import cinema from '@/components/posts/post-cinema.module.css';
 import { PostCard } from '@/components/posts/post-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +11,7 @@ import { SkeletonCards } from '@/components/ui/states';
 import { ACCOUNT_ROLE, campaignElapsed, isOverdue, PROGRESS_FORMULA } from '@/lib/domain/campaigns';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/utils';
 import type { CampaignDetail } from '@/lib/campaigns/service';
-import { Period, ProgressBar } from '../shared';
+import { MISSING, Period, ProgressBar } from '../shared';
 import { useCampaignStats } from '../use-stats';
 import type { CampaignTab } from '../campaign-detail';
 
@@ -34,8 +33,8 @@ export function OverviewTab({ campaign, onTab }: { campaign: CampaignDetail; onT
         <StatGrid count={5}>
           <StatCard label="المنشورات" value={stats.data.totals.posts} icon={METRIC_ICONS.posts} hint={`المواد الأصلية: ${formatNumber(stats.data.totals.originals)}`} />
           <StatCard label="الحسابات المشاركة" value={stats.data.totals.accounts} icon={METRIC_ICONS.accounts} hint={campaign.accounts.length > 0 ? `المختارة للحملة: ${formatNumber(campaign.accounts.length)}` : undefined} />
-          <StatCard label="المشاهدات المعلنة" value={stats.data.totals.views ?? 'غير متاح'} compact icon={METRIC_ICONS.views} hint={`أعلنتها منشورات عددها ${formatNumber(stats.data.totals.viewsReported)}`} />
-          <StatCard label="التفاعل" value={stats.data.totals.engagement ?? 'غير متاح'} compact icon={METRIC_ICONS.engagement} />
+          <StatCard label="المشاهدات المعلنة" value={stats.data.totals.views ?? MISSING} compact icon={METRIC_ICONS.views} hint={`أعلنتها منشورات عددها ${formatNumber(stats.data.totals.viewsReported)}`} />
+          <StatCard label="التفاعل" value={stats.data.totals.engagement ?? MISSING} compact icon={METRIC_ICONS.engagement} />
           <StatCard label="المهام المنجزة" value={campaign.tasks.length === 0 ? '—' : `${formatNumber(done)} من ${formatNumber(campaign.tasks.length)}`} icon={ListTodo} />
         </StatGrid>
       ) : stats.isPending && <SkeletonCards count={4} />}
@@ -110,7 +109,7 @@ export function OverviewTab({ campaign, onTab }: { campaign: CampaignDetail; onT
             <h2 className="text-lg font-bold text-heading">أبرز المنشورات تفاعلاً</h2>
             <Link href={`/campaigns/${campaign.id}?tab=performance`} onClick={(event) => { event.preventDefault(); onTab('performance'); }} className="text-sm font-semibold text-primary-text hover:underline">قياس الأداء</Link>
           </div>
-          <div className={cinema.postGrid}>{stats.data.topPosts.slice(0, 3).map((post) => <PostCard key={post.id} post={post} variant="cinematic" />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{stats.data.topPosts.slice(0, 3).map((post) => <PostCard key={post.id} post={post} variant="cinematic" />)}</div>
         </section>
       )}
     </div>

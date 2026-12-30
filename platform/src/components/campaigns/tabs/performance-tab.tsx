@@ -5,7 +5,6 @@ import { ArrowDown, ArrowUp, Info, Shapes } from 'lucide-react';
 import { ChartFrame } from '@/components/charts/chart-kit';
 import { RankedBars, TimeArea, TimeBars } from '@/components/charts/ops-charts';
 import { PlatformMark } from '@/components/charts/platform-share';
-import cinema from '@/components/posts/post-cinema.module.css';
 import { PostCard } from '@/components/posts/post-card';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -124,7 +123,7 @@ export function PerformanceTab({ campaign, canManage }: { campaign: CampaignDeta
                       const change = changePercent(before, now);
                       return (
                         <TR key={metric}>
-                          <TD className="font-medium">{CAMPAIGN_METRICS[metric].label}</TD><TD className="num font-bold">{metricText(now)}</TD><TD className="num">{metricText(before)}</TD>
+                          <TD className="font-medium">{CAMPAIGN_METRICS[metric].label}</TD><TD className="num text-end font-bold">{metricText(now)}</TD><TD className="num text-end">{metricText(before)}</TD>
                           <TD>{change === null ? <span className="text-xs text-muted-foreground">لا تُحسب</span> : (
                             <span className={cn('num inline-flex items-center gap-1 text-sm font-semibold', change > 0 ? 'text-success' : change < 0 ? 'text-danger' : 'text-muted-foreground')}>
                               {change > 0 ? <ArrowUp className="h-3.5 w-3.5" aria-label="زيادة" /> : change < 0 ? <ArrowDown className="h-3.5 w-3.5" aria-label="انخفاض" /> : null}{formatPercent(Math.abs(change))}
@@ -178,7 +177,7 @@ export function PerformanceTab({ campaign, canManage }: { campaign: CampaignDeta
           {stats.data.topPosts.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-lg font-bold text-heading">أفضل المنشورات</h2>
-              <div className={cinema.postGrid}>{stats.data.topPosts.map((post) => <PostCard key={post.id} post={post} variant="cinematic" />)}</div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{stats.data.topPosts.map((post) => <PostCard key={post.id} post={post} variant="cinematic" />)}</div>
             </section>
           )}
 

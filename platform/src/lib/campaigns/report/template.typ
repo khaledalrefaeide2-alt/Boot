@@ -91,7 +91,8 @@
 
 #let report() = {
   set document(title: d.title, author: d.owner)
-  set page(paper: "a4", margin: 0pt, footer: none, header: none)
+  // بلا خلفية: المعاينة ترسم خلفية كلّ صفحةٍ في موضع الأولى، فتغطّيها
+  set page(paper: "a4", margin: 0pt, footer: none, header: none, fill: none)
 
   // ── الغلاف ──
   block(width: 100%, height: 100%, fill: white, {

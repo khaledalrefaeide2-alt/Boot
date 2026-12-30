@@ -59,7 +59,8 @@ export function useCampaignMutation<Input, Output>(
   });
 }
 
-export const MISSING = 'غير متاح';
+/** بمسافةٍ لا تنكسر: بطاقة المؤشر تفصل ما بعد المسافة وحدةً أصغر */
+export const MISSING = 'غير\u00a0متاح';
 export const metricText = (value: number | null) => (value === null ? MISSING : formatNumber(Math.round(value * 10) / 10));
 
 export function Period({ from, to, className }: { from: string; to: string; className?: string }) {
