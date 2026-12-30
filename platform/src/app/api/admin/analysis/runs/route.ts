@@ -25,6 +25,7 @@ import {
 } from '@/lib/analysis/run';
 import { analyzedToday, pendingCount } from '@/lib/analysis/auto';
 import { getAnalysisSettings } from '@/lib/settings';
+import { dayKey } from '@/lib/domain/time-zone';
 
 /*
  * جولات التحليل.
@@ -124,7 +125,7 @@ export async function GET(request: NextRequest) {
       runs,
       auto: {
         enabled: settings.auto,
-        startDate: settings.startDate ? settings.startDate.toISOString().slice(0, 10) : null,
+        startDate: settings.startDate ? dayKey(settings.startDate) : null,
         pending,
         today,
         dailyCap: settings.dailyCap,

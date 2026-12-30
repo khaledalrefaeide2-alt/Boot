@@ -354,7 +354,7 @@ function Dashboard({ data }: { data: OpsDashboard }) {
         </ChartFrame>
         <ChartFrame
           title="متى يُنشر؟"
-          description="أيام الأسبوع وساعات اليوم بتوقيتك — الأغمق أكثر نشراً"
+          description="أيام الأسبوع وساعات اليوم بتوقيت دمشق — الأغمق أكثر نشراً"
           icon={CalendarClock}
           className="md:col-span-2 xl:col-span-3"
           isEmpty={isEmpty}

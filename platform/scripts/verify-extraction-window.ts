@@ -27,7 +27,11 @@ const terms = (x.searchTerms as string[] | undefined)?.[0] ?? '';
 
 check('يُبنى استعلام بحث', terms.length > 0, terms);
 check('يحصر بالحساب', terms.includes('from:example'));
-check('since يساوي بداية النطاق', terms.includes('since:2026-09-01'));
+/*
+ * منتصف ليل الأول من أيلول في دمشق هو التاسعة مساءً من آخر آب في غرينتش،
+ * والمشغّل يقرأ اليوم بغرينتش. فبدايةٌ تساوي يوم الطلب تُسقط أوّل ثلاث ساعات.
+ */
+check('since هو يوم غرينتش الذي يبدأ فيه يوم دمشق', terms.includes('since:2026-08-31'));
 check(
   'until هو اليوم التالي للنهاية (حصريّ)',
   terms.includes('until:2026-09-11'),
@@ -35,7 +39,7 @@ check(
 );
 check('لا يُمرَّر twitterHandles مع البحث', x.twitterHandles === undefined);
 check('السقف مُمرَّر', x.maxItems === 500);
-check('start/end مُمرَّران أيضاً', x.start === '2026-09-01' && x.end === '2026-09-10');
+check('start/end مُمرَّران أيضاً', x.start === '2026-08-31' && x.end === '2026-09-10');
 
 // بلا تاريخ نهاية: لا until
 const open = buildActorInput({
@@ -205,7 +209,7 @@ const fb = buildActorInput({
  */
 check(
   'فيسبوك يحمل حدّي المدى، والأعلى حصريّ',
-  fb.onlyPostsNewerThan === '2022-01-01' && fb.onlyPostsOlderThan === '2022-02-01',
+  fb.onlyPostsNewerThan === '2021-12-31' && fb.onlyPostsOlderThan === '2022-02-01',
   `${String(fb.onlyPostsNewerThan)} ← ${String(fb.onlyPostsOlderThan)}`,
 );
 
@@ -224,7 +228,7 @@ const ig = buildActorInput({
 }) as Record<string, unknown>;
 check(
   'إنستغرام تحمل حدّي المدى، والأعلى حصريّ',
-  ig.onlyPostsNewerThan === '2022-01-01' && ig.onlyPostsOlderThan === '2022-02-01',
+  ig.onlyPostsNewerThan === '2021-12-31' && ig.onlyPostsOlderThan === '2022-02-01',
   `${String(ig.onlyPostsNewerThan)} ← ${String(ig.onlyPostsOlderThan)}`,
 );
 
@@ -321,8 +325,8 @@ for (const [label, platformCode] of [
   }) as Record<string, unknown>;
 
   check(
-    `${label}: الحدّ الأدنى هو بداية النطاق`,
-    wide.onlyPostsNewerThan === '2026-09-01',
+    `${label}: الحدّ الأدنى يغطّي أوّل يوم دمشق`,
+    wide.onlyPostsNewerThan === '2026-08-31',
     String(wide.onlyPostsNewerThan),
   );
   check(
@@ -347,7 +351,7 @@ for (const [label, platformCode] of [
   );
   check(
     `${label}: ويومُ الطلب داخلها`,
-    day.onlyPostsNewerThan === SAME_DAY && day.onlyPostsOlderThan === '2026-09-24',
+    day.onlyPostsNewerThan === '2026-09-22' && day.onlyPostsOlderThan === '2026-09-24',
     `${String(day.onlyPostsNewerThan)} ← ${String(day.onlyPostsOlderThan)}`,
   );
 
@@ -379,7 +383,7 @@ const xDay = buildActorInput({
 const xDayTerms = (xDay.searchTerms as string[] | undefined)?.[0] ?? '';
 check(
   'إكس: يومٌ واحد يبقى نطاقاً صالحاً',
-  xDayTerms.includes(`since:${SAME_DAY}`) && xDayTerms.includes('until:2026-09-24'),
+  xDayTerms.includes('since:2026-09-22') && xDayTerms.includes('until:2026-09-24'),
   xDayTerms,
 );
 

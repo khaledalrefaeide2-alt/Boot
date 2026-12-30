@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dayKey, endOfDay, startOfDay } from '@/lib/domain/time-zone';
 
 /** نص عربي مطلوب مع اقتصاص المسافات */
 export const requiredString = (field: string, max = 255) =>
@@ -91,28 +92,32 @@ export const dateRangeSchema = z.object({
 
 export type DateRangeInput = z.infer<typeof dateRangeSchema>;
 
-/** تحويل النطاق الزمني إلى حدود فعلية */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** تحويل النطاق الزمني إلى حدود فعلية — والأيام بتوقيت المنصة، انظر `domain/time-zone` */
 export function resolveDateRange(input: DateRangeInput): { from: Date | null; to: Date | null } {
   const now = new Date();
 
   if (input.range === 'all') return { from: null, to: null };
 
   if (input.range === 'custom') {
-    const from = input.from ? new Date(input.from) : null;
-    const to = input.to ? new Date(input.to) : null;
-    if (to) to.setHours(23, 59, 59, 999);
+    const from = input.from
+      ? DATE_ONLY.test(input.from) ? startOfDay(input.from) : new Date(input.from)
+      : null;
+    const last = input.to
+      ? DATE_ONLY.test(input.to) ? startOfDay(input.to) : new Date(input.to)
+      : null;
+    // النهاية يومها كلّه، ولو جاءت بساعة
+    const to = last && !Number.isNaN(last.getTime()) ? endOfDay(dayKey(last)) : null;
     return {
       from: from && !Number.isNaN(from.getTime()) ? from : null,
-      to: to && !Number.isNaN(to.getTime()) ? to : null,
+      to,
     };
   }
 
-  const days = RANGE_DAYS[input.range];
-  const from = new Date(now);
-  if (input.range === 'today') {
-    from.setHours(0, 0, 0, 0);
-  } else {
-    from.setDate(from.getDate() - days);
-  }
+  const from =
+    input.range === 'today'
+      ? startOfDay(dayKey(now))
+      : new Date(now.getTime() - RANGE_DAYS[input.range] * 86_400_000);
   return { from, to: now };
 }

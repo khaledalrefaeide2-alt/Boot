@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { getAnalysisSettings } from '@/lib/settings';
 import { isAssistantConfigured } from '@/lib/assistant/config';
 import { postFiltersSchema } from '@/lib/validation/posts';
+import { dayKey } from '@/lib/domain/time-zone';
 import { AnalysisRunError, activeRun, createAnalysisRun, reapStaleRuns } from './run';
 
 /*
@@ -121,7 +122,7 @@ export async function sweepAutoAnalysis(): Promise<SweepOutcome> {
       return {
         swept: false,
         reason: since
-          ? `لا منشورات مستخرجة بعد ${since.toISOString().slice(0, 10)} تنتظر التصنيف`
+          ? `لا منشورات مستخرجة بعد ${dayKey(since)} تنتظر التصنيف`
           : 'لا منشورات تنتظر التصنيف',
       };
     }

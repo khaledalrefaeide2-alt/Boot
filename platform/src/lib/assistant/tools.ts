@@ -6,7 +6,9 @@ import { entityKey } from '@/lib/analysis/entities';
 import { rankEntities } from '@/lib/queries/entities';
 import { rankStories } from '@/lib/queries/stories';
 import { postSearchWhere } from '@/lib/queries/posts';
+import { POST_DAY } from '@/lib/queries/post-day';
 import type { LinkCollection } from '@/lib/domain/link-collection';
+import { dayKey, dayTimeKey, endOfDay, startOfDay } from '@/lib/domain/time-zone';
 import { collectLinks, type CollectLinksArgs } from './links';
 
 /*
@@ -53,11 +55,11 @@ export interface ToolContext {
   onLinks?: (collection: LinkCollection) => void;
 }
 
-/** نطاق زمني من نصّين — والافتراض آخر ثلاثين يوماً */
+/** نطاق زمني من نصّين بتوقيت المنصة — والافتراض آخر ثلاثين يوماً */
 function range(from?: string, to?: string): { gte: Date; lte: Date } {
-  const end = to ? new Date(`${to}T23:59:59.999Z`) : new Date();
+  const end = to ? endOfDay(to) : new Date();
   const start = from
-    ? new Date(`${from}T00:00:00.000Z`)
+    ? startOfDay(from)
     : new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
 
   // تاريخٌ غير صالح يعيد Invalid Date، وتمريره إلى Prisma يرمي بخطأ غامض
@@ -145,8 +147,8 @@ async function getStats(
   const summary = {
     posts: total,
     engagement: engagement._sum.engagementTotal ?? 0,
-    from: range(args.from, args.to).gte.toISOString().slice(0, 10),
-    to: range(args.from, args.to).lte.toISOString().slice(0, 10),
+    from: dayKey(range(args.from, args.to).gte),
+    to: dayKey(range(args.from, args.to).lte),
   };
 
   if (groupBy === 'total') return summary;
@@ -182,9 +184,9 @@ async function getStats(
       : Prisma.empty;
 
     const rows = await prisma.$queryRaw<
-      { day: Date; posts: bigint; engagement: bigint | null; negative: bigint }[]
+      { day: string; posts: bigint; engagement: bigint | null; negative: bigint }[]
     >(Prisma.sql`
-      SELECT DATE(p."publishedAt") AS "day",
+      SELECT ${POST_DAY} AS "day",
              COUNT(*) AS "posts",
              SUM(p."engagementTotal") AS "engagement",
              COUNT(*) FILTER (WHERE p."sentiment" = 'NEGATIVE') AS "negative"
@@ -201,7 +203,7 @@ async function getStats(
     return {
       ...summary,
       byDay: rows.map((r) => ({
-        day: r.day.toISOString().slice(0, 10),
+        day: r.day,
         posts: Number(r.posts),
         engagement: Number(r.engagement ?? 0),
         negative: Number(r.negative),
@@ -314,7 +316,7 @@ async function searchPosts(
       id: row.id,
       account: row.account.name,
       platform: row.platform.name,
-      date: row.publishedAt?.toISOString().slice(0, 16) ?? null,
+      date: row.publishedAt ? dayTimeKey(row.publishedAt) : null,
       stance: row.sentiment,
       engagement: row.engagementTotal,
       likes: row.likes,
@@ -375,7 +377,7 @@ async function getPost(ctx: ToolContext, args: { postId: string }) {
     found: true,
     post: {
       ...rest,
-      publishedAt: post.publishedAt?.toISOString() ?? null,
+      publishedAt: post.publishedAt ? dayTimeKey(post.publishedAt) : null,
       text: (post.text ?? '').slice(0, 4000),
       entities: postEntities.map((link) => ({
         id: link.entity.id,
@@ -492,8 +494,8 @@ async function topStories(
       engagement: story.engagement,
       negative: story.negative,
       positive: story.positive,
-      from: story.firstPostAt?.toISOString().slice(0, 10) ?? null,
-      to: story.lastPostAt?.toISOString().slice(0, 10) ?? null,
+      from: story.firstPostAt ? dayKey(story.firstPostAt) : null,
+      to: story.lastPostAt ? dayKey(story.lastPostAt) : null,
     })),
   };
 }
@@ -528,8 +530,8 @@ async function compareAccounts(
   ]);
 
   return {
-    from: range(args.from, args.to).gte.toISOString().slice(0, 10),
-    to: range(args.from, args.to).lte.toISOString().slice(0, 10),
+    from: dayKey(range(args.from, args.to).gte),
+    to: dayKey(range(args.from, args.to).lte),
     comparison: accounts.map((account) => {
       const rows = grouped.filter((g) => g.accountId === account.id);
       const posts = rows.reduce((sum, r) => sum + r._count._all, 0);

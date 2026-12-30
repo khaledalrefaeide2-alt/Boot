@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { api, ApiClientError, buildQuery } from '@/lib/api-client';
 import { ChunkPlanError, inclusiveDays, planChunks } from '@/lib/extraction/chunks';
 import { formatDate, formatNumber } from '@/lib/utils';
+import { todayKey } from '@/lib/domain/time-zone';
 
 /*
  * الاستخراج التاريخي في الواجهة.
@@ -78,7 +79,7 @@ export function BackfillPanel({ canRun, canCancel }: { canRun: boolean; canCance
   const [maxItemsPerChunk, setMaxItemsPerChunk] = useState('500');
   const [cancelTarget, setCancelTarget] = useState<BackfillRow | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
 
   const listQuery = useQuery({
     queryKey: ['backfills'],

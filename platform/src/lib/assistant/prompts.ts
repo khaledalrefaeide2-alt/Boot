@@ -1,5 +1,6 @@
 import 'server-only';
 import { STANCE_METRIC } from '@/lib/domain/constants';
+import { PLATFORM_TIME_LABEL, PLATFORM_TIME_ZONE, dayTimeKey, todayKey } from '@/lib/domain/time-zone';
 import type { AssistantContext, RetrievedPost } from './types';
 
 /*
@@ -155,11 +156,11 @@ const SENTIMENT_LABELS: Record<string, string> = {
   UNKNOWN: 'غير محدّد',
 };
 
-const weekdayFormat = new Intl.DateTimeFormat('ar', { weekday: 'long', timeZone: 'UTC' });
+const weekdayFormat = new Intl.DateTimeFormat('ar', { weekday: 'long', timeZone: PLATFORM_TIME_ZONE });
 
 function formatDate(value: Date | null): string {
   if (!value) return 'بلا تاريخ';
-  return value.toISOString().slice(0, 16).replace('T', ' ');
+  return dayTimeKey(value);
 }
 
 function formatPost(post: RetrievedPost, index: number): string {
@@ -185,7 +186,7 @@ export function buildContextBlock(context: AssistantContext): string {
   const sections: string[] = [
     // «هذا الأسبوع» و«منذ الأحد» يحتاجان اسم اليوم لا تاريخه وحده
     `## اليوم
-${weekdayFormat.format(new Date())} ${new Date().toISOString().slice(0, 10)}`,
+${weekdayFormat.format(new Date())} ${todayKey()} — الأيام والساعات هنا وفي الأدوات كلّها ${PLATFORM_TIME_LABEL}.`,
     `## الفترة المحلَّلة
 من ${formatDate(snapshot.fromDate)} إلى ${formatDate(snapshot.toDate)}`,
     `## أرقام الفترة

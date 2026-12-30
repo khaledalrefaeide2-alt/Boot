@@ -4,6 +4,7 @@ import { intersectScope, type AccountScope } from '@/lib/auth/account-scope';
 import { normalizeForSearch } from '@/lib/analysis/text';
 import { linkViewParams, type LinkCollection, type LinkView } from '@/lib/domain/link-collection';
 import { MAX_ALTERNATIVES } from '@/lib/domain/search-terms';
+import { dayKey } from '@/lib/domain/time-zone';
 import { NEWEST_FIRST } from '@/lib/queries/post-order';
 import { buildPostWhere } from '@/lib/queries/posts';
 import { cleanAdditions, quoteIfNeeded } from '@/lib/search/expand';
@@ -236,7 +237,7 @@ export async function collectLinks(
     similarTerms: useful.filter((view) => view.kind === 'similar').map((view) => ({ term: view.label, posts: view.count })),
     latest: latest.map((post) => ({
       account: post.account.name,
-      date: post.publishedAt?.toISOString().slice(0, 10) ?? null,
+      date: post.publishedAt ? dayKey(post.publishedAt) : null,
       text: (post.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
     })),
     shownToUser:

@@ -9,6 +9,7 @@ import { prisma } from '@/lib/db';
 import { rateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { audit, AUDIT_ACTIONS } from '@/lib/audit';
 import { getAccountScope } from '@/lib/auth/account-scope';
+import { todayKey } from '@/lib/domain/time-zone';
 
 const exportSchema = postFiltersSchema.extend({
   format: z.enum(['excel']).default('excel'),
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
       metadata: { rowCount, range: filters.range },
     });
 
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = todayKey();
     const fileName = `تقرير-الرصد-${stamp}.xlsx`;
 
     return new Response(new Uint8Array(buffer), {

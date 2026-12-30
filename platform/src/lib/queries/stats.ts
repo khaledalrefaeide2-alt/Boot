@@ -4,6 +4,7 @@ import { buildPostWhere } from './posts';
 import { topWords } from '@/lib/analysis/text';
 import type { PostFilters } from '@/lib/validation/posts';
 import { resolveDateRange } from '@/lib/validation/common';
+import { dayKey, shiftDay, startOfDay, todayKey, weekStart } from '@/lib/domain/time-zone';
 import type { AccountScope } from '@/lib/auth/account-scope';
 
 /**
@@ -42,11 +43,9 @@ export interface OverviewStats {
   topPlatform: { id: string; name: string; code: string; postsCount: number } | null;
 }
 
-function startOfDay(offsetDays = 0): Date {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - offsetDays);
-  return date;
+/** أوّل اليوم الحالي، أو يومٍ قبله */
+function since(offsetDays = 0): Date {
+  return startOfDay(shiftDay(todayKey(), -offsetDays));
 }
 
 /** بطاقات أعلى لوحة العرض */
@@ -60,9 +59,9 @@ export async function getOverviewStats(filters: PostFilters, scope: AccountScope
         _count: { _all: true },
         _sum: { likes: true, comments: true, shares: true, views: true, engagementTotal: true },
       }),
-      prisma.post.count({ where: { ...where, publishedAt: { gte: startOfDay() } } }),
-      prisma.post.count({ where: { ...where, publishedAt: { gte: startOfDay(7) } } }),
-      prisma.post.count({ where: { ...where, publishedAt: { gte: startOfDay(30) } } }),
+      prisma.post.count({ where: { ...where, publishedAt: { gte: since() } } }),
+      prisma.post.count({ where: { ...where, publishedAt: { gte: since(7) } } }),
+      prisma.post.count({ where: { ...where, publishedAt: { gte: since(30) } } }),
       // العدّادان محصوران بنطاق المستخدم: من يرى حسابين لا تُعرض له
       // «١٢ حساباً» في البطاقة، فالرقم نفسه يكشف حجم ما لا يراه.
       prisma.account.count({
@@ -185,17 +184,10 @@ function resolveBucketSize(
 }
 
 function bucketKey(date: Date, size: BucketSize): string {
-  if (size === 'day') return date.toISOString().slice(0, 10);
-
-  if (size === 'month') {
-    return `${date.toISOString().slice(0, 7)}-01`;
-  }
-
-  // الأسبوع يبدأ من الأحد — أوّل أيام الأسبوع في التقويم المعتمد هنا
-  const start = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - date.getUTCDay()),
-  );
-  return start.toISOString().slice(0, 10);
+  const day = dayKey(date);
+  if (size === 'day') return day;
+  if (size === 'month') return `${day.slice(0, 7)}-01`;
+  return weekStart(day);
 }
 
 /** سلسلة زمنية للنشر والتفاعل — تُقرأ من الإحصاءات اليومية */

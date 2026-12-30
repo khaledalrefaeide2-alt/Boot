@@ -19,6 +19,7 @@ import {
   type LinkCollection,
 } from '../src/lib/domain/link-collection';
 import { parseSearchTerms } from '../src/lib/domain/search-terms';
+import { endOfDay, startOfDay } from '../src/lib/domain/time-zone';
 
 const url = process.env.VERIFY_DATABASE_URL;
 if (!url) {
@@ -173,10 +174,10 @@ async function main() {
     await prisma.account.update({ where: { id: second.id }, data: { groupId: eliteX!.id } });
     await prisma.post.createMany({
       data: [
-        row('خبر الوزارة', { accountId: first.id, at: new Date('2031-01-05T00:00:00Z') }),
-        row('خبر آخر للوزارة', { accountId: first.id, at: new Date('2031-01-11T23:30:00Z') }),
-        row('قبل الفترة', { accountId: first.id, at: new Date('2031-01-04T23:59:00Z') }),
-        row('بعد الفترة', { accountId: first.id, at: new Date('2031-01-12T00:00:00Z') }),
+        row('خبر الوزارة', { accountId: first.id, at: startOfDay('2031-01-05') }),
+        row('خبر آخر للوزارة', { accountId: first.id, at: endOfDay('2031-01-11') }),
+        row('قبل الفترة', { accountId: first.id, at: endOfDay('2031-01-04') }),
+        row('بعد الفترة', { accountId: first.id, at: startOfDay('2031-01-12') }),
         row('تغريدة', { accountId: second.id, at: new Date('2031-01-07T10:00:00Z') }),
         row('حساب بلا مجموعة', { accountId: loose.id, at: new Date('2031-01-08T10:00:00Z') }),
         row('مخفي', { accountId: loose.id, at: new Date('2031-01-08T10:00:00Z'), isHidden: true }),

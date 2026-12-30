@@ -19,6 +19,7 @@ import { notifyOperators } from '@/lib/notifications';
 import { auditSystem, AUDIT_ACTIONS } from '@/lib/audit';
 import { getExcludeReplies, getMediaSettings, getOperationalSettings } from '@/lib/settings';
 import { enqueueExtraction, removeExtractionJob } from '@/lib/queue';
+import { endOfDay, startOfDay } from '@/lib/domain/time-zone';
 import { classifyRunOutcome } from './outcome';
 import type { ExtractionTrigger } from '@/generated/prisma';
 
@@ -119,8 +120,8 @@ export async function createExtractionRun(options: CreateRunOptions) {
   // سقف الفوترة الصارم يمنع أي استهلاك زائد مهما كانت الإعدادات
   const maxItems = Math.min(Math.max(1, requestedMax), env.APIFY_MAX_ITEMS_HARD_CAP);
 
-  const windowFrom = options.fromDate ? new Date(`${options.fromDate}T00:00:00.000Z`) : null;
-  const windowTo = options.toDate ? new Date(`${options.toDate}T23:59:59.999Z`) : null;
+  const windowFrom = options.fromDate ? startOfDay(options.fromDate) : null;
+  const windowTo = options.toDate ? endOfDay(options.toDate) : null;
 
   if (windowFrom && windowTo && windowFrom > windowTo) {
     throw new ExtractionError('تاريخ البداية بعد تاريخ النهاية');

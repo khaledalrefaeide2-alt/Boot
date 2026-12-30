@@ -2,6 +2,7 @@ import 'server-only';
 import { Prisma } from '@/generated/prisma';
 import { prisma } from '@/lib/db';
 import { type AccountScope } from '@/lib/auth/account-scope';
+import { POST_DAY } from '@/lib/queries/post-day';
 import { ASSISTANT_LIMITS, embeddingDimensions, getAssistantConfig } from './config';
 import { generateEmbedding } from './openai';
 import type { AssistantContext, DailyRow, PeriodSnapshot, RetrievedPost } from './types';
@@ -210,7 +211,7 @@ async function hydratePosts(
 }
 
 interface DailyRawRow {
-  day: Date;
+  day: string;
   posts: bigint;
   engagement: bigint | null;
   positive: bigint;
@@ -224,11 +225,11 @@ interface DailyRawRow {
  *
  * استعلامٌ واحد يجمع كل ما يخصّ اليوم: العدد، والتفاعل، وتوزيع الموقف.
  * ولا يمرّ بـ`groupBy` في Prisma لأنها لا تجمّع على تعبير — والتجميع هنا
- * على `DATE(publishedAt)` لا على عمود.
+ * على يوم النشر لا على عمود.
  *
- * والتاريخ يُقصّ في المنطقة الزمنية للقاعدة، وهي UTC في هذا النشر. ولو
- * اختلفت لصار «أمس» في الجواب غير «أمس» عند القارئ بساعات — وهو خطأ لا
- * يظهر إلا في منشورات ما بعد منتصف الليل.
+ * واليوم يُقصّ بتوقيت المنصة لا بتوقيت القاعدة: لو اختلفا لصار «أمس» في
+ * الجواب غير «أمس» عند القارئ بساعات — وهو خطأ لا يظهر إلا في منشورات ما
+ * بعد منتصف الليل.
  */
 async function buildDaily(
   scope: AccountScope,
@@ -244,7 +245,7 @@ async function buildDaily(
 
   const rows = await prisma.$queryRaw<DailyRawRow[]>(Prisma.sql`
     SELECT
-      DATE(p."publishedAt")                                        AS "day",
+      ${POST_DAY}                                                  AS "day",
       COUNT(*)                                                     AS "posts",
       SUM(p."engagementTotal")                                     AS "engagement",
       COUNT(*) FILTER (WHERE p."sentiment" = 'POSITIVE')           AS "positive",
@@ -263,7 +264,7 @@ async function buildDaily(
   `);
 
   return rows.map((row) => ({
-    day: row.day.toISOString().slice(0, 10),
+    day: row.day,
     posts: Number(row.posts),
     engagement: Number(row.engagement ?? 0),
     positive: Number(row.positive),

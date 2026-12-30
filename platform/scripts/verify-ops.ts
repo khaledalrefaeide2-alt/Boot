@@ -5,7 +5,7 @@
  *   VERIFY_DATABASE_URL=postgresql://… npm run verify:ops  # ومعها القاعدة
  *
  * ١. التجميع الخالص — أنّ الأرقام في الرسوم صحيحة: الأيام الفارغة أصفار لا
- *    فجوات، والوسم يُعدّ مرّةً في المنشور، والتحويل إلى توقيت القارئ.
+ *    فجوات، والوسم يُعدّ مرّةً في المنشور، واليوم والساعة بتوقيت المنصة.
  * ٢. القاعدة — أنّ الرسوم محصورةٌ بنطاق المستخدم، وأنّ قسم التشغيل لا
  *    يُحسب لمن لا يرى الاستخراج.
  * ٣. الشيفرة — الحرّاس، والألوان من الرموز المُعايَرة لا ألواناً بيد.
@@ -17,12 +17,12 @@ import {
   aggregateOps,
   aggregateRuns,
   bucketStart,
-  localizeHeat,
   MIN_POSTS_FOR_AVERAGE,
   topAccounts,
   windowBuckets,
   type OpsPostRow,
 } from '../src/lib/domain/ops-aggregate';
+import { startOfDay } from '../src/lib/domain/time-zone';
 import { opsQuerySchema } from '../src/lib/validation/ops';
 
 const root = process.cwd();
@@ -63,8 +63,12 @@ const to = new Date('2026-10-23T09:00:00Z');
 const window = { from, to, bucket: 'day' as const };
 
 check('دلاء النافذة كلّها، أوّلها وآخرها', windowBuckets(from, to, 'day').length === 4);
-check('دلاء الساعات ليومٍ واحد', windowBuckets(new Date('2026-10-23T00:00:00Z'), new Date('2026-10-23T23:30:00Z'), 'hour').length === 24);
-check('بداية الدلو بالتوقيت العالمي', bucketStart(new Date('2026-10-21T23:59:00Z'), 'day') === '2026-10-21T00:00:00.000Z');
+check('دلاء الساعات ليومٍ واحد', windowBuckets(new Date('2026-10-22T21:00:00Z'), new Date('2026-10-23T20:30:00Z'), 'hour').length === 24);
+check(
+  'بداية الدلو منتصف ليل دمشق: ٢٣:٥٩ قبله و٠٠:٠٠ بعده',
+  bucketStart(new Date('2026-10-21T20:59:00Z'), 'day') === '2026-10-20T21:00:00.000Z' &&
+    bucketStart(new Date('2026-10-21T21:00:00Z'), 'day') === '2026-10-21T21:00:00.000Z',
+);
 
 const analysis = (severityLevel: number, extra: Partial<NonNullable<OpsPostRow['analysis']>> = {}) => ({
   severityLevel,
@@ -88,7 +92,7 @@ const rows: OpsPostRow[] = [
     analysis: analysis(5, { labels: ['HATE_SPEECH', 'HATE_SPEECH'], rumorStatus: 'SUSPECTED_RUMOR', needsReview: true }),
   }),
   row({
-    publishedAt: new Date('2026-10-20T22:30:00Z'),
+    publishedAt: new Date('2026-10-20T20:30:00Z'),
     accountId: 'a2',
     platformId: 'x',
     sentiment: 'POSITIVE',
@@ -103,21 +107,25 @@ const rows: OpsPostRow[] = [
 ];
 
 const agg = aggregateOps(rows, window);
-const day = (iso: string) => agg.series.find((p) => p.date === iso);
+const day = (key: string) => agg.series.find((p) => p.date === startOfDay(key).toISOString());
 
-check('اليوم الفارغ صفرٌ مرسوم لا فجوة', day('2026-10-21T00:00:00.000Z')?.posts === 0 && agg.series.length === 4);
-check('عدّ الدلو ومجموعه', day('2026-10-20T00:00:00.000Z')?.posts === 2 && day('2026-10-20T00:00:00.000Z')?.engagement === 20);
+check('اليوم الفارغ صفرٌ مرسوم لا فجوة', day('2026-10-21')?.posts === 0 && agg.series.length === 4);
+check('عدّ الدلو ومجموعه', day('2026-10-20')?.posts === 2 && day('2026-10-20')?.engagement === 20);
 check(
   'المشاعر في الدلو: سلبي وإيجابي، والمختلط «غير ذلك»',
-  day('2026-10-20T00:00:00.000Z')?.negative === 1 &&
-    day('2026-10-20T00:00:00.000Z')?.positive === 1 &&
-    day('2026-10-22T00:00:00.000Z')?.other === 1,
+  day('2026-10-20')?.negative === 1 &&
+    day('2026-10-20')?.positive === 1 &&
+    day('2026-10-22')?.other === 1,
 );
-check('الخطورة العالية ٤ فأكثر', day('2026-10-20T00:00:00.000Z')?.highRisk === 1);
-check('المنشور خارج النافذة لا يصنع دلواً', !agg.series.some((p) => p.date.startsWith('2026-10-10')));
+check('الخطورة العالية ٤ فأكثر', day('2026-10-20')?.highRisk === 1);
+check('المنشور خارج النافذة لا يصنع دلواً', day('2026-10-10') === undefined);
 check('المجاميع تشمل الشريحة كلّها', agg.totals.posts === 5 && agg.totals.engagement === 21 && agg.totals.views === 100);
 check('الحسابات النشطة', agg.totals.activeAccounts === 2);
-check('الخريطة الحرارية بالتوقيت العالمي — الثلاثاء ١٠', agg.heat[2]?.[10] === 1);
+check('الخريطة الحرارية بتوقيت دمشق — ١٠ عالمياً هي ١٣ الثلاثاء', agg.heat[2]?.[13] === 1 && agg.heat[2]?.[10] === 0);
+check(
+  'وتنقلب إلى اليوم التالي عند منتصف الليل',
+  aggregateOps([row({ publishedAt: new Date('2026-10-18T22:00:00Z') })], window).heat[1]?.[1] === 1,
+);
 check('الوسم يُعدّ مرّةً في المنشور وبلا # ولا حالة أحرف', agg.hashtags.find((h) => h.key === 'الكهرباء')?.count === 1 && agg.hashtags.find((h) => h.key === 'water')?.count === 2);
 check('وسم المحتوى المكرّر في منشورٍ يُعدّ مرّة', agg.labels.find((l) => l.key === 'HATE_SPEECH')?.count === 1);
 check('الخطورة تُقصّ إلى ٠–٥', agg.severity[5] === 2 && agg.severity[1] === 1 && agg.severity.length === 6);
@@ -151,15 +159,8 @@ check(
 );
 check(
   'إنتاجية التصنيف في دلائها',
-  aggregateCounts([new Date('2026-10-22T01:00:00Z'), new Date('2026-10-22T23:00:00Z')], window)[2]?.count === 2,
+  aggregateCounts([new Date('2026-10-21T21:00:00Z'), new Date('2026-10-22T20:59:00Z')], window)[2]?.count === 2,
 );
-
-// التوقيت المحلّي: دمشق +3
-process.env.TZ = 'Asia/Damascus';
-const utc = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
-utc[0]![22] = 5; // الأحد ٢٢:٠٠ عالمياً
-const local = localizeHeat(utc);
-check('الخريطة تتحوّل إلى توقيت القارئ وتنقلب عند منتصف الليل', local[1]?.[1] === 5 && local[0]?.[22] === 0);
 
 check('الفترة: اليوم و٧ و٣٠ و٩٠ وحدها', opsQuerySchema.safeParse({ range: '90d' }).success && !opsQuerySchema.safeParse({ range: '1y' }).success);
 check('معرّف المنصة بشكله وحده', !opsQuerySchema.safeParse({ platformId: "x' OR 1=1" }).success);

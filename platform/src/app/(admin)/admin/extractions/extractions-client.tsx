@@ -25,6 +25,7 @@ import { formatDateTime, formatDuration, formatNumber, formatRelativeTime } from
 import { BackfillPanel } from './backfill-panel';
 import type { ExtractionStatus, ExtractionTrigger } from '@/generated/prisma';
 import { LinkButton } from '@/components/ui/link-button';
+import { todayKey } from '@/lib/domain/time-zone';
 
 interface RunRow {
   id: string;
@@ -121,7 +122,7 @@ export function ExtractionsClient({ canRun, canCancel }: { canRun: boolean; canC
   const activeAccount = accountRows.find((account) => account.id === selectedAccount);
   const platformCode = activeAccount?.platform.code ?? '';
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   const parsedMax = Number.parseInt(maxItems, 10);
   const maxItemsValid = Number.isInteger(parsedMax) && parsedMax >= 1 && parsedMax <= 1000;
   const rangeValid = Boolean(fromDate) && Boolean(toDate) && fromDate <= toDate;

@@ -12,6 +12,7 @@ import {
 } from '@/lib/domain/constants';
 import type { AccountScope } from '@/lib/auth/account-scope';
 import { DATE_RANGES } from '@/lib/domain/constants';
+import { PLATFORM_TIME_LABEL, PLATFORM_TIME_ZONE } from '@/lib/domain/time-zone';
 
 /** أقصى عدد صفوف في ملف واحد — يحمي الذاكرة عند التصدير الكبير */
 const MAX_ROWS = 20_000;
@@ -70,7 +71,7 @@ export async function buildPostsWorkbook(
     ['الجهة', meta.organization || '—'],
     ['المنصة', meta.appName],
     ['أُنشئ التقرير بواسطة', meta.generatedBy],
-    ['تاريخ الإنشاء', new Date().toLocaleString('ar')],
+    ['تاريخ الإنشاء', `${new Date().toLocaleString('ar', { timeZone: PLATFORM_TIME_ZONE })} ${PLATFORM_TIME_LABEL}`],
     ['النطاق الزمني', rangeLabel],
     ['', ''],
     ['إجمالي المنشورات', stats.totalPosts],
@@ -142,7 +143,7 @@ export async function buildPostsWorkbook(
 
   for (const post of posts) {
     postsSheet.addRow({
-      publishedAt: post.publishedAt ? post.publishedAt.toLocaleString('ar') : '—',
+      publishedAt: post.publishedAt ? post.publishedAt.toLocaleString('ar', { timeZone: PLATFORM_TIME_ZONE }) : '—',
       platform: post.platform.name,
       account: post.account.name,
       text: post.text ?? '',

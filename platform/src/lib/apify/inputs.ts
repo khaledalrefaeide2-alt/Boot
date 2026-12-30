@@ -1,4 +1,5 @@
 import 'server-only';
+import { shiftDay, startOfDay } from '@/lib/domain/time-zone';
 
 /**
  * بناء مدخلات الـ Actor لكل منصة.
@@ -17,7 +18,7 @@ export interface BuildInputContext {
   maxItems: number;
   /** نافذة الاستخراج بالأيام — تُشتق من الحدود عند تحديدها يدوياً */
   windowDays: number;
-  /** بداية النافذة الزمنية بصيغة YYYY-MM-DD — تُقدَّم على windowDays */
+  /** بداية النافذة الزمنية بصيغة YYYY-MM-DD بتوقيت المنصة — تُقدَّم على windowDays */
   fromDate?: string | null;
   /** نهاية النافذة الزمنية بصيغة YYYY-MM-DD */
   toDate?: string | null;
@@ -54,37 +55,34 @@ export function usernameFromUrl(url: string): string | null {
 }
 
 /**
- * اليوم التالي بصيغة YYYY-MM-DD.
- *
- * يلزم لأن حدود النهاية في المشغّلات كلها **حصرية** لا شاملة، وهي تُقاس
- * من منتصف ليل اليوم المذكور:
+ * حدّا النطاق كما تفهمهما المشغّلات: أيامٌ بتوقيت غرينتش، والنهاية **حصرية**.
  *
  *   • إكس: `until:2026-09-10` يُرجع ما نُشر حتى نهاية التاسع فقط.
  *   • فيسبوك وإنستغرام: `onlyPostsOlderThan: "2026-09-10"` يعني ما قبل
  *     منتصف ليل العاشر — أي التاسع فما دونه.
  *
- * فطلبُ المستخدم «حتى العاشر» يعني في الثلاثة اليومَ الحادي عشر. ونسيانُ
- * هذا يُسقط اليوم الأخير كاملاً من كل تشغيل، بصمت.
+ * فطلبُ «حتى العاشر» يعني في الثلاثة اليومَ الحادي عشر، ونسيانُه يُسقط اليوم
+ * الأخير بصمت. ★ وأسوأ حالاته يومٌ واحد: «من العاشر إلى العاشر» تصير نافذةً
+ * فارغة، فيعود المشغّل بـ`no_items` عن حسابٍ ينشر كل يوم.
  *
- * ★ وأسوأ حالاته يومٌ واحد: «من العاشر إلى العاشر» تصير نافذةً فارغة —
- *   «أحدث من العاشر» و«أقدم من العاشر» معاً لا يجتمعان على شيء — فيعود
- *   المشغّل بـ`no_items` عن حسابٍ ينشر كل يوم، ويبدو العطب في الحساب أو
- *   في الرمز أو في المشغّل، وهو في سطرٍ واحد هنا.
+ * والبداية كذلك: يوم المنصة يبدأ مساء اليوم السابق في غرينتش، فيُطلب ذلك
+ * اليوم — وإلا غاب ما نُشر بين منتصف الليل والثالثة فجراً. وما زاد على
+ * المطلوب من طرفيه يُسقطه `importPosts` بالحدّ الدقيق.
+ *
+ * ولا تُمرَّر ساعةٌ بدل اليوم: لم يثبت أنّ المشغّلات الثلاثة تقبلها، ورفضُها
+ * يوقف الاستخراج كلّه.
  */
-function nextDay(date: string): string {
-  const next = new Date(`${date}T00:00:00.000Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().slice(0, 10);
-}
+const requestFrom = (day: string) => startOfDay(day).toISOString().slice(0, 10);
+const requestUntil = (day: string) => shiftDay(day, 1);
 
 /** فيسبوك — apify/facebook-posts-scraper */
 function facebookInput(ctx: BuildInputContext): Record<string, unknown> {
   const input: Record<string, unknown> = {
     startUrls: [{ url: ctx.url }],
     resultsLimit: ctx.maxItems,
-    onlyPostsNewerThan: ctx.fromDate ?? daysAgoDate(ctx.windowDays),
+    onlyPostsNewerThan: ctx.fromDate ? requestFrom(ctx.fromDate) : daysAgoDate(ctx.windowDays),
   };
-  if (ctx.toDate) input.onlyPostsOlderThan = nextDay(ctx.toDate);
+  if (ctx.toDate) input.onlyPostsOlderThan = requestUntil(ctx.toDate);
   return input;
 }
 
@@ -108,7 +106,7 @@ function facebookInput(ctx: BuildInputContext): Record<string, unknown> {
  */
 function xInput(ctx: BuildInputContext): Record<string, unknown> {
   const handle = ctx.username ?? usernameFromUrl(ctx.url);
-  const from = ctx.fromDate ?? daysAgoDate(ctx.windowDays);
+  const from = ctx.fromDate ? requestFrom(ctx.fromDate) : daysAgoDate(ctx.windowDays);
 
   const base: Record<string, unknown> = {
     maxItems: ctx.maxItems,
@@ -120,7 +118,7 @@ function xInput(ctx: BuildInputContext): Record<string, unknown> {
 
   if (handle) {
     const terms = [`from:${handle}`, `since:${from}`];
-    if (ctx.toDate) terms.push(`until:${nextDay(ctx.toDate)}`);
+    if (ctx.toDate) terms.push(`until:${requestUntil(ctx.toDate)}`);
 
     /*
      * استبعاد الردود من المصدر لا بعد الجلب.
@@ -160,7 +158,7 @@ function instagramInput(ctx: BuildInputContext): Record<string, unknown> {
     searchLimit: 1,
     addParentData: false,
   };
-  if (ctx.fromDate) input.onlyPostsNewerThan = ctx.fromDate;
+  if (ctx.fromDate) input.onlyPostsNewerThan = requestFrom(ctx.fromDate);
   /*
    * الحدّ الأعلى يلزم للاستخراج التاريخي.
    *
@@ -168,7 +166,7 @@ function instagramInput(ctx: BuildInputContext): Record<string, unknown> {
    * نافذة قديمة تُعيد منشورات هذا الشهر ثمّ تُسقطها «خارج النافذة» —
    * تُدفع الحصة ولا يُحفظ شيء، نافذةً بعد نافذة.
    */
-  if (ctx.toDate) input.onlyPostsOlderThan = nextDay(ctx.toDate);
+  if (ctx.toDate) input.onlyPostsOlderThan = requestUntil(ctx.toDate);
   return input;
 }
 

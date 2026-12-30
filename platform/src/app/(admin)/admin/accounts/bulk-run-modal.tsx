@@ -12,6 +12,7 @@ import { Table, TBody, TD, TH, THead, TR, TableWrapper } from '@/components/ui/t
 import { useToast } from '@/components/ui/toast';
 import { api, ApiClientError } from '@/lib/api-client';
 import { arabicPlural } from '@/lib/utils';
+import { todayKey } from '@/lib/domain/time-zone';
 
 export interface RunTarget {
   id: string;
@@ -79,7 +80,7 @@ export function BulkRunModal({
   const hasX = targets.some((t) => t.platformCode === 'x' || t.platformCode === 'twitter');
   const hasInstagram = targets.some((t) => t.platformCode === 'instagram');
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   const parsedMax = Number.parseInt(maxItems, 10);
   const maxValid = Number.isInteger(parsedMax) && parsedMax >= 1 && parsedMax <= 1000;
   const rangeValid = Boolean(fromDate) && Boolean(toDate) && fromDate <= toDate;

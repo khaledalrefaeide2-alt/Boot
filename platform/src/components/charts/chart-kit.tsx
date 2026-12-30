@@ -1,6 +1,7 @@
 'use client';
 
 import { cn, formatCompactNumber, formatNumber } from '@/lib/utils';
+import { PLATFORM_TIME_ZONE } from '@/lib/domain/time-zone';
 import { ChartNoAxesColumn, type LucideIcon } from 'lucide-react';
 
 /**
@@ -234,7 +235,7 @@ export function axisNumberFormatter(value: number): string {
 export function axisDateFormatter(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('ar', { month: 'short', day: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('ar', { month: 'short', day: 'numeric', timeZone: PLATFORM_TIME_ZONE }).format(date);
 }
 
 /** تاريخ كامل في التلميح */
@@ -246,5 +247,6 @@ export function tooltipDateFormatter(value: string | number): string {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: PLATFORM_TIME_ZONE,
   }).format(date);
 }

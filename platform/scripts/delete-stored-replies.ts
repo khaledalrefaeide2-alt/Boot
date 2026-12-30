@@ -255,16 +255,13 @@ async function main() {
   }
 
   console.log('   إعادة حساب الإحصاءات اليومية للأيام المتأثرة…');
-  const platformDays = new Set<number>();
+  const platformDays = new Set<string>();
   for (const [accountId, entry] of perAccount) {
     const days = affectedDays(entry.dates);
     await refreshAccountStats(accountId, days);
-    for (const date of days) platformDays.add(date.getTime());
+    for (const day of days) platformDays.add(day);
   }
-  await refreshPlatformStats(
-    platform.id,
-    Array.from(platformDays).map((time) => new Date(time)),
-  );
+  await refreshPlatformStats(platform.id, Array.from(platformDays));
 
   console.log(`\n✓ تمّ ${action} ${done} منشوراً، وأُعيد حساب ${platformDays.size} يوماً.\n`);
   await prisma.$disconnect();

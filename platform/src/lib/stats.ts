@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@/lib/db';
-import { startOfUtcDay } from '@/lib/utils';
+import { dayColumn, dayKey, endOfDay, shiftDay, startOfDay, todayKey } from '@/lib/domain/time-zone';
 
 /**
  * تحديث جداول الإحصاءات اليومية.
@@ -10,14 +10,14 @@ import { startOfUtcDay } from '@/lib/utils';
  */
 
 /** الأيام التي تأثرت بدفعة منشورات — نعيد حساب هذه الأيام فقط */
-export function affectedDays(dates: (Date | null)[]): Date[] {
-  const days = new Set<number>();
+export function affectedDays(dates: (Date | null)[]): string[] {
+  const days = new Set<string>();
   for (const date of dates) {
-    if (date) days.add(startOfUtcDay(date).getTime());
+    if (date) days.add(dayKey(date));
   }
   // منشور بلا تاريخ نشر يُحسب على يوم الاستيراد
-  if (dates.some((d) => !d)) days.add(startOfUtcDay().getTime());
-  return Array.from(days).map((time) => new Date(time));
+  if (dates.some((d) => !d)) days.add(todayKey());
+  return Array.from(days);
 }
 
 interface Aggregate {
@@ -59,13 +59,13 @@ function engagementRate(engagement: number, posts: number, followers: number | n
 
 async function aggregateForDay(
   where: { accountId?: string; platformId?: string },
-  day: Date,
+  day: string,
 ): Promise<Aggregate> {
-  const nextDay = new Date(day.getTime() + 24 * 60 * 60 * 1000);
+  const publishedAt = { gte: startOfDay(day), lte: endOfDay(day) };
 
   const [totals, sentiments] = await Promise.all([
     prisma.post.aggregate({
-      where: { ...where, isHidden: false, publishedAt: { gte: day, lt: nextDay } },
+      where: { ...where, isHidden: false, publishedAt },
       _count: { _all: true },
       _sum: {
         likes: true,
@@ -78,7 +78,7 @@ async function aggregateForDay(
     }),
     prisma.post.groupBy({
       by: ['sentiment'],
-      where: { ...where, isHidden: false, publishedAt: { gte: day, lt: nextDay } },
+      where: { ...where, isHidden: false, publishedAt },
       _count: { _all: true },
     }),
   ]);
@@ -107,7 +107,7 @@ async function aggregateForDay(
 }
 
 /** إعادة حساب إحصاءات حساب في أيام محددة */
-export async function refreshAccountStats(accountId: string, days: Date[]): Promise<void> {
+export async function refreshAccountStats(accountId: string, days: string[]): Promise<void> {
   if (days.length === 0) return;
 
   const account = await prisma.account.findUnique({
@@ -124,10 +124,10 @@ export async function refreshAccountStats(accountId: string, days: Date[]): Prom
     );
 
     await prisma.dailyAccountStat.upsert({
-      where: { accountId_date: { accountId, date: day } },
+      where: { accountId_date: { accountId, date: dayColumn(day) } },
       create: {
         accountId,
-        date: day,
+        date: dayColumn(day),
         ...aggregate,
         engagementRate: rate,
         followersCount: account?.followersCount ?? null,
@@ -142,25 +142,24 @@ export async function refreshAccountStats(accountId: string, days: Date[]): Prom
 }
 
 /** إعادة حساب إحصاءات منصة في أيام محددة */
-export async function refreshPlatformStats(platformId: string, days: Date[]): Promise<void> {
+export async function refreshPlatformStats(platformId: string, days: string[]): Promise<void> {
   if (days.length === 0) return;
 
   for (const day of days) {
-    const nextDay = new Date(day.getTime() + 24 * 60 * 60 * 1000);
     const [aggregate, activeAccounts] = await Promise.all([
       aggregateForDay({ platformId }, day),
       prisma.post.findMany({
-        where: { platformId, isHidden: false, publishedAt: { gte: day, lt: nextDay } },
+        where: { platformId, isHidden: false, publishedAt: { gte: startOfDay(day), lte: endOfDay(day) } },
         select: { accountId: true },
         distinct: ['accountId'],
       }),
     ]);
 
     await prisma.dailyPlatformStat.upsert({
-      where: { platformId_date: { platformId, date: day } },
+      where: { platformId_date: { platformId, date: dayColumn(day) } },
       create: {
         platformId,
-        date: day,
+        date: dayColumn(day),
         ...aggregate,
         accountsCount: activeAccounts.length,
         engagementRate: engagementRate(aggregate.engagementTotal, aggregate.postsCount, null),
@@ -194,17 +193,13 @@ export async function refreshStatsAfterImport(
 
 /** إعادة بناء كل الإحصاءات اليومية — عملية صيانة */
 export async function rebuildAllDailyStats(sinceDays = 365): Promise<{ accounts: number; platforms: number }> {
-  const since = startOfUtcDay(new Date(Date.now() - sinceDays * 24 * 60 * 60 * 1000));
-
   const [accounts, platforms] = await Promise.all([
     prisma.account.findMany({ select: { id: true } }),
     prisma.platform.findMany({ select: { id: true } }),
   ]);
 
-  const days: Date[] = [];
-  for (let cursor = new Date(since); cursor <= new Date(); cursor.setUTCDate(cursor.getUTCDate() + 1)) {
-    days.push(new Date(cursor));
-  }
+  const today = todayKey();
+  const days = Array.from({ length: sinceDays + 1 }, (_, index) => shiftDay(today, index - sinceDays));
 
   for (const account of accounts) await refreshAccountStats(account.id, days);
   for (const platform of platforms) await refreshPlatformStats(platform.id, days);

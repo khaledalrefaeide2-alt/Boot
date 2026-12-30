@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { prisma } from '@/lib/db';
+import { dayKey, startOfDay } from '@/lib/domain/time-zone';
 
 /** قيم الإعدادات الافتراضية إذا لم تُعرَّف في القاعدة */
 const DEFAULTS: Record<string, unknown> = {
@@ -141,8 +142,7 @@ function parseStartDate(raw: unknown): Date | null {
   const parsed = new Date(text);
   if (!Number.isFinite(parsed.getTime())) return null;
 
-  parsed.setHours(0, 0, 0, 0);
-  return parsed;
+  return startOfDay(dayKey(parsed));
 }
 
 export async function getAnalysisSettings(): Promise<{

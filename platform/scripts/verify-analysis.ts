@@ -499,7 +499,7 @@ check(
 );
 check(
   'ويُثبَّت على بداية اليوم',
-  /parsed\.setHours\(0, 0, 0, 0\)/.test(settingsSource),
+  /return startOfDay\(dayKey\(parsed\)\)/.test(settingsSource),
   'من كتب تاريخاً يقصد يومه كلّه لا لحظة منتصف ليله',
 );
 /*
@@ -742,7 +742,7 @@ check(
  * وهي متاحة ولم تصل مفصَّلة. والجمع الذي لا يُفكّ يُخفي كل سؤال أدقّ منه.
  */
 check('اللقطة تحمل تفصيلاً يومياً', /daily: DailyRow\[\]/.test(read('src/lib/assistant/types.ts')));
-check('ويُحسب من القاعدة لا من النموذج', /DATE\(p\."publishedAt"\)/.test(ragSource));
+check('ويُحسب من القاعدة لا من النموذج', /SELECT\s+\$\{POST_DAY\}/.test(ragSource));
 check(
   'ويحمل التفاعل وتوزيع الموقف لكل يوم',
   /FILTER \(WHERE p\."sentiment" = 'NEGATIVE'\)/.test(ragSource) &&
@@ -750,7 +750,7 @@ check(
 );
 check(
   'والنطاق مطبَّق عليه كغيره',
-  /AND p\."accountId" IN[\s\S]{0,900}?DATE\(p\."publishedAt"\)/.test(ragSource),
+  /AND p\."accountId" IN[\s\S]{0,900}?\$\{POST_DAY\}/.test(ragSource),
   'استعلامٌ خامّ بلا نطاق يسرّب أرقام حسابات خارج صلاحية القارئ',
 );
 check('ويُعرض على النموذج جدولاً', /أرقام كل يوم على حدة/.test(promptSource));

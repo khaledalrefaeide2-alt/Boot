@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import {
   Area,
   AreaChart,
@@ -14,7 +13,7 @@ import {
 } from 'recharts';
 import { CHART_AXIS, CHART_GRID, ChartLegend, ChartTooltip, axisNumberFormatter } from './chart-kit';
 import { cn, formatCompactNumber, formatNumber, formatPercent } from '@/lib/utils';
-import { localizeHeat } from '@/lib/domain/ops-aggregate';
+import { PLATFORM_TIME_ZONE } from '@/lib/domain/time-zone';
 
 /*
  * لبنات غرفة العمليات.
@@ -29,18 +28,12 @@ import { localizeHeat } from '@/lib/domain/ops-aggregate';
 
 export type TimeBucket = 'hour' | 'day';
 
-const dayFormat = new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const dayLong = new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const hourFormat = new Intl.DateTimeFormat('ar', { hour: 'numeric' });
-const hourLong = new Intl.DateTimeFormat('ar', { hour: 'numeric', minute: '2-digit', weekday: 'long' });
+const dayFormat = new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'short', timeZone: PLATFORM_TIME_ZONE });
+const dayLong = new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', timeZone: PLATFORM_TIME_ZONE });
+const hourFormat = new Intl.DateTimeFormat('ar', { hour: 'numeric', timeZone: PLATFORM_TIME_ZONE });
+const hourLong = new Intl.DateTimeFormat('ar', { hour: 'numeric', minute: '2-digit', weekday: 'long', timeZone: PLATFORM_TIME_ZONE });
 
-/**
- * تسمية الدلو الزمني.
- *
- * الأيام بالتوقيت العالمي — مفاتيحها أيامٌ عالمية، وتحويلها إلى منطقة
- * القارئ يُزيح «الأحد» إلى «السبت» عند من توقيته خلف غرينتش. والساعات
- * بتوقيت القارئ: «الثالثة» تعني ساعته هو لا ساعة الخادم.
- */
+/** تسمية الدلو الزمني — بتوقيت المنصة الذي قُسمت به الدلاء، لا بتوقيت جهاز القارئ */
 export function bucketLabel(iso: string, bucket: TimeBucket, long = false): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -313,8 +306,7 @@ const HEAT_STEPS = ['var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--he
  * يومٍ هادئ وفي أسبوعٍ صاخب معاً — والعدد الحقيقي في التلميح والجدول.
  */
 export function WeekHeatmap({ heat }: { heat: number[][] }) {
-  const local = useMemo(() => localizeHeat(heat), [heat]);
-  const max = Math.max(1, ...local.flat());
+  const max = Math.max(1, ...heat.flat());
   const step = (count: number) =>
     count === 0 ? 'var(--surface-2)' : HEAT_STEPS[Math.min(4, Math.floor((count / max) * 5 - 1e-9))];
 
@@ -326,7 +318,7 @@ export function WeekHeatmap({ heat }: { heat: number[][] }) {
         className="grid items-center gap-[2px]"
         style={{ gridTemplateColumns: 'auto repeat(24, minmax(0, 1fr))' }}
       >
-        {local.map((hours, day) => (
+        {heat.map((hours, day) => (
           <div key={day} role="row" className="contents">
             <span role="rowheader" className="pe-2 text-2xs text-muted-foreground whitespace-nowrap">
               {WEEKDAYS[day]}

@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
+import { PLATFORM_TIME_ZONE, dayKey } from '@/lib/domain/time-zone';
 
 /*
  * tailwind-merge يعرف مقاسات الظل المعيارية (xs, sm, lg …) ويحلّ التعارض
@@ -42,12 +43,14 @@ export function formatPercent(value: number | null | undefined, digits = 1): str
 }
 
 const dateFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
+  timeZone: PLATFORM_TIME_ZONE,
   year: 'numeric',
   month: 'long',
   day: 'numeric',
 });
 
 const dateTimeFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
+  timeZone: PLATFORM_TIME_ZONE,
   year: 'numeric',
   month: 'short',
   day: 'numeric',
@@ -56,6 +59,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
 });
 
 const shortDateFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
+  timeZone: PLATFORM_TIME_ZONE,
   month: 'short',
   day: 'numeric',
 });
@@ -100,6 +104,7 @@ export function formatRelativeTime(value: Date | string | null | undefined): str
 }
 
 const sameYearFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
+  timeZone: PLATFORM_TIME_ZONE,
   month: 'short',
   day: 'numeric',
   hour: 'numeric',
@@ -107,6 +112,7 @@ const sameYearFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
 });
 
 const otherYearFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
+  timeZone: PLATFORM_TIME_ZONE,
   year: 'numeric',
   month: 'short',
   day: 'numeric',
@@ -122,7 +128,8 @@ const otherYearFormatter = new Intl.DateTimeFormat(AR_LOCALE, {
  *   يحتاج «١٠ أكتوبر، ٢:٠٥ م». والسنة تُحذف في السنة الجارية وحدها،
  *   والساعة تُحذف فيما قبلها: منشورٌ من العام الماضي يُسأل عن يومه.
  *
- * والوقت بتوقيت جهاز القارئ — البطاقة تُرسم في متصفّحه. والوقت الكامل
+ * والوقت بتوقيت المنصة لا جهاز القارئ، فاليوم المكتوب على البطاقة هو اليوم
+ * الذي تجده فيه الفلاتر. والوقت الكامل
  * يوضع في `title` و`dateTime` بجانب هذا، فلا يضيع شيءٌ بالاختصار.
  *
  * دالّة خالصة بمعامل «الآن» — تُفحص وحدها.
@@ -143,7 +150,7 @@ export function formatPublishedAt(
       ? rtf.format(-Math.round(ageMs / 60_000), 'minute')
       : rtf.format(-Math.round(ageMs / 3_600_000), 'hour');
   }
-  return date.getFullYear() === now.getFullYear()
+  return dayKey(date).slice(0, 4) === dayKey(now).slice(0, 4)
     ? sameYearFormatter.format(date)
     : otherYearFormatter.format(date);
 }
@@ -194,18 +201,6 @@ export function truncate(text: string | null | undefined, maxLength = 160): stri
   if (!text) return '';
   if (text.length <= maxLength) return text;
   return `${text.slice(0, maxLength).replace(/\s+\S*$/, '')}…`;
-}
-
-/** بداية اليوم بتوقيت UTC — مفتاح جداول الإحصاءات اليومية */
-export function startOfUtcDay(date: Date = new Date()): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-}
-
-/** إضافة أيام إلى تاريخ */
-export function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
 }
 
 /**

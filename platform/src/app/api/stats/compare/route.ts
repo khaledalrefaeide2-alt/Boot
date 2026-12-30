@@ -6,6 +6,7 @@ import { PERMISSIONS } from '@/lib/auth/rbac';
 import { buildPostWhere } from '@/lib/queries/posts';
 import { postFiltersSchema } from '@/lib/validation/posts';
 import { getAccountScope } from '@/lib/auth/account-scope';
+import { dayKey } from '@/lib/domain/time-zone';
 
 const compareSchema = postFiltersSchema.extend({
   accountId: z.union([z.string(), z.array(z.string())]),
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest) {
         const daily = new Map<string, { posts: number; engagement: number }>();
         for (const post of posts) {
           if (!post.publishedAt) continue;
-          const key = post.publishedAt.toISOString().slice(0, 10);
+          const key = dayKey(post.publishedAt);
           const bucket = daily.get(key) ?? { posts: 0, engagement: 0 };
           bucket.posts += 1;
           bucket.engagement += post.engagementTotal;

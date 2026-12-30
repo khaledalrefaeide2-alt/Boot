@@ -18,6 +18,7 @@ import {
 } from '@/lib/domain/constants';
 import { formatDate, formatDateTime, formatDuration, formatNumber, truncate } from '@/lib/utils';
 import { LinkButton } from '@/components/ui/link-button';
+import { dayColumn } from '@/lib/domain/time-zone';
 
 export const metadata: Metadata = { title: 'تفاصيل عملية الاستخراج' };
 
@@ -64,6 +65,22 @@ export default async function ExtractionDetailPage({
   const errorDetails = run.errorDetails as
     | { importFailures?: string[]; mappingFailures?: string[] }
     | null;
+
+  // ما سبق اعتماد توقيت دمشق حُدّد بأيام غرينتش: آخر لحظةٍ فيه صارت فجر اليوم التالي هنا
+  const lastInstant = run.windowTo?.toISOString();
+  const windowEnd = lastInstant?.endsWith('T23:59:59.999Z')
+    ? dayColumn(lastInstant.slice(0, 10))
+    : run.windowTo;
+
+  /*
+   * المشغّل يُطلب بأيامٍ كاملة بتوقيت غرينتش، فيأتي بأقلّ من يومٍ زيادةً على
+   * طرفي المدى — وهذا متوقَّع. وما جاوز اليوم تجاهلٌ للمدى.
+   */
+  const strayed =
+    !run.fetchedFrom ||
+    !run.fetchedTo ||
+    (run.windowFrom && run.windowFrom.getTime() - run.fetchedFrom.getTime() > 86_400_000) ||
+    (run.windowTo && run.fetchedTo.getTime() - run.windowTo.getTime() > 86_400_000);
 
   return (
     <>
@@ -149,7 +166,7 @@ export default async function ExtractionDetailPage({
         مشغّلٌ احترم المدى فجاء ما نُشر فيه فقط، ومشغّلٌ تجاهله فأعاد آخر N
         عنصراً. ومدى ما جُلب هو ما يفصل بينهما.
       */}
-      {run.itemsOutOfWindow > run.itemsSaved && run.itemsOutOfWindow > 20 && (
+      {strayed && run.itemsOutOfWindow > run.itemsSaved && run.itemsOutOfWindow > 20 && (
         <Alert tone="warning" title="أغلب ما جُلب سقط خارج النافذة الزمنية" className="mb-4">
           جُلب {formatNumber(run.itemsFetched)} عنصراً وسقط منها{' '}
           {formatNumber(run.itemsOutOfWindow)} خارج المدى المطلوب.
@@ -158,8 +175,8 @@ export default async function ExtractionDetailPage({
               {' '}
               وما جُلب يغطّي من {formatDate(run.fetchedFrom)} إلى {formatDate(run.fetchedTo)}،
               بينما المطلوب{' '}
-              {run.windowFrom && run.windowTo
-                ? `من ${formatDate(run.windowFrom)} إلى ${formatDate(run.windowTo)}`
+              {run.windowFrom && windowEnd
+                ? `من ${formatDate(run.windowFrom)} إلى ${formatDate(windowEnd)}`
                 : 'مدى أضيق'}
               .
             </>
@@ -215,9 +232,9 @@ export default async function ExtractionDetailPage({
               )}
             </DetailRow>
             <DetailRow label="النطاق الزمني المطلوب">
-              {run.windowFrom && run.windowTo ? (
+              {run.windowFrom && windowEnd ? (
                 <span className="num">
-                  {formatDate(run.windowFrom)} — {formatDate(run.windowTo)}
+                  {formatDate(run.windowFrom)} — {formatDate(windowEnd)}
                 </span>
               ) : (
                 <span className="text-subtle-foreground">حسب إعدادات الحساب (تشغيل مجدول)</span>

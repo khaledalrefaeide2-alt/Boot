@@ -12,6 +12,8 @@
  * ويُفحص هذا الملف وحده في `verify:ops`.
  */
 
+import { dayKey, shiftDay, startOfDay, weekdayHour } from '@/lib/domain/time-zone';
+
 export interface OpsPostRow {
   publishedAt: Date | null;
   accountId: string;
@@ -65,11 +67,8 @@ export interface Count {
 export interface OpsAggregate {
   series: OpsPoint[];
   /**
-   * أيام الأسبوع × ساعات اليوم، بالتوقيت العالمي.
-   *
-   * والتحويل إلى توقيت القارئ في متصفّحه: الخادم لا يعرف منطقة من ينظر،
-   * وخريطةٌ بتوقيت الخادم تُري «ذروة الساعة التاسعة» لمن ذروته عنده الثانية
-   * عشرة. `heat[d][h]` حيث d صفر للأحد.
+   * أيام الأسبوع × ساعات اليوم، بتوقيت المنصة لا بتوقيت الخادم: `heat[d][h]`
+   * حيث d صفر للأحد.
    */
   heat: number[][];
   totals: {
@@ -98,12 +97,12 @@ export interface OpsAggregate {
 }
 
 const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
-/** بداية الدلو بالتوقيت العالمي — والمفتاح ISO كامل لا يحتاج قارئه أن يعرف الحجم */
+/** بداية الساعة، أو اليوم بتوقيت المنصة — والمفتاح ISO كامل لا يحتاج قارئه أن يعرف الحجم */
 export function bucketStart(date: Date, bucket: OpsBucket): string {
-  const ms = bucket === 'hour' ? HOUR_MS : DAY_MS;
-  return new Date(Math.floor(date.getTime() / ms) * ms).toISOString();
+  return bucket === 'hour'
+    ? new Date(Math.floor(date.getTime() / HOUR_MS) * HOUR_MS).toISOString()
+    : startOfDay(dayKey(date)).toISOString();
 }
 
 /**
@@ -115,12 +114,17 @@ export function bucketStart(date: Date, bucket: OpsBucket): string {
  *   الصمتُ نشاطاً متّصلاً — وهو بالضبط ما تُفتح غرفة العمليات لتراه.
  */
 export function windowBuckets(from: Date, to: Date, bucket: OpsBucket): string[] {
-  const ms = bucket === 'hour' ? HOUR_MS : DAY_MS;
-  const start = Math.floor(from.getTime() / ms) * ms;
-  const end = Math.floor(to.getTime() / ms) * ms;
   const keys: string[] = [];
   // سقفٌ دفاعي: نافذةٌ معطوبة لا تصنع مليون دلو
-  for (let t = start; t <= end && keys.length < 2_000; t += ms) keys.push(new Date(t).toISOString());
+  if (bucket === 'hour') {
+    const start = Math.floor(from.getTime() / HOUR_MS) * HOUR_MS;
+    for (let t = start; t <= to.getTime() && keys.length < 2_000; t += HOUR_MS) keys.push(new Date(t).toISOString());
+    return keys;
+  }
+  const last = dayKey(to);
+  for (let day = dayKey(from); day <= last && keys.length < 2_000; day = shiftDay(day, 1)) {
+    keys.push(startOfDay(day).toISOString());
+  }
   return keys;
 }
 
@@ -220,9 +224,8 @@ export function aggregateOps(
 
     if (!row.publishedAt) continue;
 
-    const day = row.publishedAt.getUTCDay();
-    const hour = row.publishedAt.getUTCHours();
-    const heatRow = heat[day];
+    const { weekday, hour } = weekdayHour(row.publishedAt);
+    const heatRow = heat[weekday];
     if (heatRow) heatRow[hour] = (heatRow[hour] ?? 0) + 1;
 
     const point = points.get(bucketStart(row.publishedAt, window.bucket));
@@ -319,25 +322,4 @@ export function aggregateCounts(
     if (point) point.count += 1;
   }
   return [...points.values()];
-}
-
-/**
- * تحويل خريطة التوقيت العالمي إلى توقيت القارئ.
- *
- * يُبنى لكلّ خانةٍ عالمية تاريخٌ حقيقي (أحدٌ معروف + اليوم + الساعة)
- * ويُسأل المتصفّح عن يومه وساعته المحلّيين — فيتولّى هو فرق المنطقة
- * وأيام الأسبوع التي تنقلب عند منتصف الليل.
- */
-export function localizeHeat(utc: number[][]): number[][] {
-  const local = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
-  const sunday = Date.UTC(2024, 0, 7); // الأحد ٧ يناير ٢٠٢٤
-  utc.forEach((hours, day) => {
-    hours.forEach((count, hour) => {
-      if (!count) return;
-      const date = new Date(sunday + day * 86_400_000 + hour * 3_600_000);
-      const row = local[date.getDay()];
-      if (row) row[date.getHours()] = (row[date.getHours()] ?? 0) + count;
-    });
-  });
-  return local;
 }

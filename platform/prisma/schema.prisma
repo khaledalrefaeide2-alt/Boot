@@ -873,7 +873,7 @@ model Topic {
 model DailyAccountStat {
   id        String   @id @default(cuid())
   accountId String
-  /// بداية اليوم بتوقيت UTC
+  /// اليوم بتوقيت دمشق — انظر src/lib/domain/time-zone.ts
   date      DateTime @db.Date
 
   postsCount      Int   @default(0)
