@@ -20,7 +20,7 @@
 }
 
 .header, .author, .byline, .format, .meta, .original,
-.menuToggle, .deleteAction, .textHeading, .metric {
+.menuToggle, .deleteAction, .menuAction, .textHeading, .metric {
   display: flex;
   align-items: center;
 }
@@ -73,23 +73,43 @@ a.authorName:hover { color: var(--primary-text); text-decoration: underline; }
 }
 .menuToggle::-webkit-details-marker { display: none; }
 .menu[open] .menuToggle, .menuToggle:hover { color: var(--primary-text); background: var(--surface-2); }
-.deleteAction {
+.menuPanel {
   position: absolute;
   inset-inline-end: 0;
   inset-block-start: calc(100% + .25rem);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: .75rem;
+  box-shadow: var(--elev-3);
+}
+.menuAction, .deleteAction {
+  width: 100%;
   min-height: 2.75rem;
   padding-inline: 1rem;
   gap: .55rem;
   font-size: .85rem;
   font-weight: 600;
-  color: var(--danger);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: .75rem;
   white-space: nowrap;
-  box-shadow: var(--elev-3);
+  color: var(--foreground);
+}
+.menuAction:hover { background: var(--surface-2); }
+.deleteAction {
+  color: var(--danger);
 }
 .deleteAction:hover { background: var(--danger-soft); }
+
+.select {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: -.6rem;
+  cursor: pointer;
+}
+.select input { width: 1.2rem; height: 1.2rem; accent-color: var(--primary); cursor: pointer; }
+.frame[data-selected] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 
 .story, .textStory { display: block; min-width: 0; border-radius: .8rem; }
 .stage {

@@ -23,6 +23,7 @@ import { MediaGallery } from '@/components/posts/media-gallery';
 import { ClassificationBadge } from '@/components/posts/post-card';
 import { getAccountScope, scopeAllows } from '@/lib/auth/account-scope';
 import { LinkButton } from '@/components/ui/link-button';
+import { AddToCampaignButton } from '@/components/campaigns/add-to-campaign';
 
 export const metadata: Metadata = { title: 'تفاصيل المنشور' };
 
@@ -76,6 +77,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
         description={`${post.account.name} — ${post.platform.name}`}
         action={
           <>
+            <AddToCampaignButton postId={post.id} />
             <LinkButton href={`/platforms/accounts/${post.account.id}`} variant="secondary">منشورات الحساب</LinkButton>
             {safeExternalUrl(post.url) && (
               <LinkButton href={safeExternalUrl(post.url)!} target="_blank" rel="noopener noreferrer" as="a">

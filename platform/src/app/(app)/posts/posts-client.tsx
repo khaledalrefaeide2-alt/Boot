@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download, LayoutGrid, List, Newspaper } from 'lucide-react';
+import { Download, LayoutGrid, List, ListChecks, Megaphone, Newspaper } from 'lucide-react';
+import { AddToCampaignDialog } from '@/components/campaigns/add-to-campaign';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -46,12 +47,15 @@ export function PostsClient({
   canReview,
   canExport,
   canDelete,
+  canLink,
 }: {
   /** ما جاء في الرابط — منصةٌ أو حسابٌ أو فترة — فوق الفلاتر الفارغة */
   initialFilters?: Partial<PostFilterState>;
   canReview: boolean;
   canExport: boolean;
   canDelete: boolean;
+  /** ربط المنشورات بالحملات */
+  canLink: boolean;
 }) {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -59,6 +63,23 @@ export function PostsClient({
   const [filters, setFilters] = useState<PostFilterState>(() => ({ ...EMPTY_FILTERS, ...initialFilters }));
   const [sort, setSort] = useState('publishedAt');
   const [view, setView] = useState<'cards' | 'table'>('cards');
+
+  /*
+   * التحديد بمعرّفات لا بمواضع: القائمة تطول بالتمرير وتُعاد بالفلاتر، ومن
+   * اختار ثلاثة ثم غيّر الفلتر ليجد الرابع لا يفقد الثلاثة.
+   */
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [linkIds, setLinkIds] = useState<string[] | null>(null);
+  const closeLink = useCallback(() => setLinkIds(null), []);
+  const stopSelecting = () => { setSelecting(false); setSelected(new Set()); };
+  const toggle = (post: PostListItemView) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(post.id)) next.add(post.id);
+      return next;
+    });
+  const selection = (post: PostListItemView) => (selecting ? { selected: selected.has(post.id), onToggle: toggle } : undefined);
 
   const optionsQuery = useFilterOptions();
   const params = { ...filtersToParams(filters), sort, pageSize: PAGE_SIZE };
@@ -183,7 +204,24 @@ export function PostsClient({
             </option>
           ))}
         </Select>
+        {canLink && !selecting && (
+          <Button variant="secondary" startIcon={<ListChecks aria-hidden />} onClick={() => setSelecting(true)}>تحديد منشورات</Button>
+        )}
       </div>
+
+      {selecting && (
+        <div className="sticky top-20 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-card border border-primary/40 bg-surface px-4 py-3 shadow-elev-2 no-print">
+          <p className="me-auto text-sm font-semibold" aria-live="polite">المحدّد: <span className="num">{formatNumber(selected.size)}</span></p>
+          <Button size="sm" variant="ghost" disabled={posts.length === 0} onClick={() => setSelected(new Set([...selected, ...posts.map((post) => post.id)]))}>
+            تحديد المعروض
+          </Button>
+          <Button size="sm" variant="secondary" onClick={stopSelecting}>إنهاء</Button>
+          <Button size="sm" startIcon={<Megaphone aria-hidden />} disabled={selected.size === 0 || selected.size > 500} onClick={() => setLinkIds([...selected])}>
+            إضافة إلى حملة
+          </Button>
+          {selected.size > 500 && <p className="w-full text-xs text-danger" role="alert">الحدّ 500 منشور في المرّة. ألغِ تحديد بعضها.</p>}
+        </div>
+      )}
 
       {query.isPending ? (
         <Card>
@@ -225,6 +263,8 @@ export function PostsClient({
                 canReview={canReview}
                 query={filters.q}
                 onDelete={canDelete ? setDeleteTarget : undefined}
+                onAddToCampaign={canLink ? (target) => setLinkIds([target.id]) : undefined}
+                selection={selection(post)}
               />
             ))}
           </div>
@@ -241,10 +281,10 @@ export function PostsClient({
         <Card>
           <TableWrapper>
             <Table>
-              <PostTableHead />
+              <PostTableHead selectable={selecting} />
               <TBody>
                 {posts.map((post) => (
-                  <PostRow key={post.id} post={post} query={filters.q} />
+                  <PostRow key={post.id} post={post} query={filters.q} selection={selection(post)} />
                 ))}
               </TBody>
             </Table>
@@ -260,6 +300,8 @@ export function PostsClient({
           />
         </Card>
       )}
+
+      {linkIds && <AddToCampaignDialog postIds={linkIds} onClose={closeLink} onDone={selecting ? stopSelecting : undefined} />}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

@@ -21,6 +21,7 @@ export default async function PostsPage({
       canReview={can(user, PERMISSIONS.POSTS_REVIEW)}
       canExport={can(user, PERMISSIONS.REPORTS_EXPORT)}
       canDelete={can(user, PERMISSIONS.POSTS_DELETE)}
+      canLink={can(user, PERMISSIONS.CAMPAIGNS_LINK)}
     />
   );
 }

@@ -20,6 +20,7 @@ import {
   Share2,
   ThumbsUp,
   Trash2,
+  Megaphone,
 } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -364,11 +365,21 @@ function AccountName({
   );
 }
 
+/** إغلاق قائمة البطاقة وردُّ التركيز إلى زرّها */
+function closeMenu(item: HTMLElement) {
+  const menu = item.closest('details');
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector('summary')?.focus();
+}
+
 /** بطاقة منشور — العرض الافتراضي في شاشة المنشورات */
 export function PostCard({
   post,
   canReview,
   onDelete,
+  onAddToCampaign,
+  selection,
   query,
   variant = 'standard',
 }: {
@@ -379,6 +390,10 @@ export function PostCard({
   query?: string;
   /** يُمرَّر لمن يملك صلاحية الحذف وحده — وغيابه يُخفي الزرّ */
   onDelete?: (post: PostListItemView) => void;
+  /** يُمرَّر لمن يملك ربط المنشورات بالحملات */
+  onAddToCampaign?: (post: PostListItemView) => void;
+  /** في وضع التحديد يحلّ مربّع الاختيار محلّ القائمة */
+  selection?: { selected: boolean; onToggle: (post: PostListItemView) => void };
 }) {
   const hasMedia = Boolean(post.thumbnailUrl || post.imageUrl);
 
@@ -443,7 +458,7 @@ export function PostCard({
 
     return (
       <article className="@container flex min-w-0 flex-col gap-2 print-avoid-break" data-post-card="cinematic">
-        <div className={cinema.frame}>
+        <div className={cinema.frame} data-selected={selection?.selected || undefined}>
           <header className={cinema.header}>
             <div className={cinema.author}>
               <AccountAvatar size="md" name={post.account.name} src={post.account.avatarUrl} mediaKey={post.account.avatarKey} />
@@ -460,7 +475,11 @@ export function PostCard({
                 </div>
               </div>
             </div>
-            {onDelete && (
+            {selection ? (
+              <label className={cinema.select}>
+                <input type="checkbox" checked={selection.selected} onChange={() => selection.onToggle(post)} aria-label={`تحديد منشور ${post.account.name}`} />
+              </label>
+            ) : (onDelete || onAddToCampaign) && (
               <details
                 className={cinema.menu}
                 onBlur={(event) => {
@@ -476,21 +495,20 @@ export function PostCard({
                 <summary className={cinema.menuToggle} aria-label={`خيارات منشور ${post.account.name}`}>
                   <Ellipsis size={18} aria-hidden />
                 </summary>
-                <button
-                  type="button"
-                  className={cinema.deleteAction}
-                  onClick={(event) => {
-                    const menu = event.currentTarget.closest('details');
-                    if (menu) {
-                      menu.open = false;
-                      menu.querySelector('summary')?.focus();
-                    }
-                    onDelete(post);
-                  }}
-                >
-                  <Trash2 size={15} aria-hidden />
-                  حذف المنشور
-                </button>
+                <div className={cinema.menuPanel}>
+                  {onAddToCampaign && (
+                    <button type="button" className={cinema.menuAction} onClick={(event) => { closeMenu(event.currentTarget); onAddToCampaign(post); }}>
+                      <Megaphone size={15} aria-hidden />
+                      إضافة إلى حملة
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button type="button" className={cinema.deleteAction} onClick={(event) => { closeMenu(event.currentTarget); onDelete(post); }}>
+                      <Trash2 size={15} aria-hidden />
+                      حذف المنشور
+                    </button>
+                  )}
+                </div>
               </details>
             )}
           </header>
@@ -736,10 +754,11 @@ export function PostCard({
 }
 
 /** ترويسة جدول المنشورات */
-export function PostTableHead() {
+export function PostTableHead({ selectable = false }: { selectable?: boolean }) {
   return (
     <THead>
       <TR>
+        {selectable && <TH><span className="sr-only">تحديد</span></TH>}
         <TH>المنشور</TH>
         <TH>الحساب</TH>
         <TH>المنصة</TH>
@@ -763,9 +782,21 @@ export function PostTableHead() {
  * المطابقة — والجدول أضيق، فسطراه أحقّ بأن يحملا المطابقة لا أوّل
  * الكلام.
  */
-export function PostRow({ post, query }: { post: PostListItemView; query?: string }) {
+export function PostRow({ post, query, selection }: {
+  post: PostListItemView;
+  query?: string;
+  selection?: { selected: boolean; onToggle: (post: PostListItemView) => void };
+}) {
   return (
     <TR>
+      {selection && (
+        <TD>
+          <input
+            type="checkbox" className="h-4 w-4 cursor-pointer accent-[var(--primary)]" checked={selection.selected}
+            onChange={() => selection.onToggle(post)} aria-label={`تحديد منشور ${post.account.name}`}
+          />
+        </TD>
+      )}
       <TD className="max-w-80">
         <Link href={`/posts/${post.id}`} className="line-clamp-2 text-sm hover:text-primary-text">
           {post.text ? <PostSnippet text={post.text} query={query} limit={140} /> : 'منشور بلا نص'}
