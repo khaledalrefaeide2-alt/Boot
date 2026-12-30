@@ -35,7 +35,7 @@ export function OverviewTab({ campaign, onTab }: { campaign: CampaignDetail; onT
           <StatCard label="الحسابات المشاركة" value={stats.data.totals.accounts} icon={METRIC_ICONS.accounts} hint={campaign.accounts.length > 0 ? `المختارة للحملة: ${formatNumber(campaign.accounts.length)}` : undefined} />
           <StatCard label="المشاهدات المعلنة" value={stats.data.totals.views ?? MISSING} compact icon={METRIC_ICONS.views} hint={`أعلنتها منشورات عددها ${formatNumber(stats.data.totals.viewsReported)}`} />
           <StatCard label="التفاعل" value={stats.data.totals.engagement ?? MISSING} compact icon={METRIC_ICONS.engagement} />
-          <StatCard label="المهام المنجزة" value={campaign.tasks.length === 0 ? '—' : `${formatNumber(done)} من ${formatNumber(campaign.tasks.length)}`} icon={ListTodo} />
+          <StatCard label="المهام المنجزة" value={campaign.tasks.length === 0 ? '—' : done} icon={ListTodo} hint={campaign.tasks.length === 0 ? undefined : `من أصل ${formatNumber(campaign.tasks.length)}`} />
         </StatGrid>
       ) : stats.isPending && <SkeletonCards count={4} />}
 

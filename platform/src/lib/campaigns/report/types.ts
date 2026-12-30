@@ -30,7 +30,8 @@ export interface ReportSeriesPoint {
   date: string;
   posts: number;
   engagement: number;
-  views: number;
+  /** فارغةٌ حين نُشر في اليوم ولم تُعلَن مشاهدات */
+  views: number | null;
 }
 
 export interface ReportSnapshot {

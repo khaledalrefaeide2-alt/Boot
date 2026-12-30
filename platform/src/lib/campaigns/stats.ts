@@ -136,7 +136,8 @@ export interface CampaignSeriesPoint {
   date: string;
   posts: number;
   engagement: number;
-  views: number;
+  /** فارغةٌ حين نُشر في اليوم ولم تُعلَن مشاهدات */
+  views: number | null;
   likes: number;
   comments: number;
   shares: number;
@@ -194,7 +195,7 @@ function fillDays(rows: (SumRow & { day: string })[], range: DayRange | null): C
   for (let day = first; day <= last && points.length < 1100; day = shiftDay(day, 1)) {
     const total = byDay.get(day) ?? EMPTY_TOTALS;
     points.push({
-      date: day, posts: total.posts, engagement: total.engagement ?? 0, views: total.views ?? 0,
+      date: day, posts: total.posts, engagement: total.engagement ?? 0, views: total.posts > 0 ? total.views : 0,
       likes: total.likes ?? 0, comments: total.comments ?? 0, shares: total.shares ?? 0,
     });
   }

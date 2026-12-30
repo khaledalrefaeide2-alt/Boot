@@ -49,7 +49,7 @@ export function PlanTab({ campaign, canManage }: { campaign: CampaignDetail; can
                 return (
                   <li key={phase.id} className="flex flex-wrap items-start gap-4 rounded-card border border-border p-4">
                     <span className="num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary-soft-foreground">{index + 1}</span>
-                    <div className="min-w-0 flex-1 space-y-2">
+                    <div className="min-w-48 flex-1 space-y-2">
                       <h3 className="font-bold text-heading">{phase.name}</h3>
                       {(phase.startDate || phase.endDate) && (
                         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

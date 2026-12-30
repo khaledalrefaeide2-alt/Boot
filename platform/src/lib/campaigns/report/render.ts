@@ -34,6 +34,12 @@ async function load(): Promise<Engine> {
   return { compiler: NodeCompiler.create({ fontArgs: [{ fontBlobs }], workspace: WORKSPACE }), template, art };
 }
 
+/** غلاف الحملة التي لم تُرفع لها صورة — في PDF وWord معاً */
+export async function defaultCover(): Promise<Buffer> {
+  engine ??= load();
+  return (await engine.catch((error: unknown) => { engine = null; throw error; })).art;
+}
+
 export type ReportChart = 'engagement' | 'posts' | 'platforms' | 'split';
 
 async function compile<T>(

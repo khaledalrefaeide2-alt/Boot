@@ -31,7 +31,7 @@ export function KpiTable({ campaign, canManage }: { campaign: CampaignDetail; ca
           <TBody>
             {campaign.kpis.map((kpi) => (
               <TR key={kpi.id}>
-                <TD className="min-w-44"><span className="font-medium">{kpi.label}</span><p className="mt-0.5 text-xs text-muted-foreground">{kpi.formula}</p></TD>
+                <TD className="min-w-44"><span className="font-medium">{kpi.label}</span><p className="mt-0.5 max-w-md whitespace-normal text-xs text-muted-foreground">{kpi.formula}</p></TD>
                 <TD className="num text-end whitespace-nowrap font-bold">{kpi.value === null ? <span className="font-normal text-muted-foreground">{MISSING}</span> : formatNumber(Math.round(kpi.value * 10) / 10)}</TD>
                 <TD className="whitespace-nowrap"><span className="num">{formatNumber(kpi.target)}</span> <span className="text-xs text-muted-foreground">{kpi.unit}</span></TD>
                 <TD className="min-w-36">

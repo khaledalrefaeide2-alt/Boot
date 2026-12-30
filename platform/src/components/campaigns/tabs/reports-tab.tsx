@@ -41,7 +41,7 @@ export function ReportsTab({ campaign, canManage }: { campaign: CampaignDetail; 
               <TBody>
                 {query.data.reports.map((report) => (
                   <TR key={report.id}>
-                    <TD className="min-w-48"><span className="font-medium">{report.title}</span>{report.revision > 1 && <span className="num ms-1 text-xs text-muted-foreground">نسخة {formatNumber(report.revision)}</span>}</TD>
+                    <TD className="min-w-48"><span className="font-medium">{report.title}</span>{report.revision > 1 && <span className="ms-2 text-xs text-muted-foreground">نسخة <span className="num">{formatNumber(report.revision)}</span></span>}</TD>
                     <TD className="text-xs">{REPORT_TYPE[report.type]}</TD>
                     <TD className="whitespace-nowrap text-xs"><Period from={report.periodFrom} to={report.periodTo} /></TD>
                     <TD><Badge size="sm" tone={report.status === 'APPROVED' ? 'success' : 'warning'}>{report.status === 'APPROVED' ? 'معتمد' : 'مسودة'}</Badge></TD>

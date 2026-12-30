@@ -3,7 +3,7 @@ import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, Footer, Header, HeadingLevel, ImageRun, LineRuleType, Packer, PageBreak, PageNumber,
   Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, VerticalAlignTable, WidthType, type IRunOptions, type ParagraphChild,
 } from 'docx';
-import { renderReportChart, type ReportChart } from './render';
+import { defaultCover, renderReportChart, type ReportChart } from './render';
 import type { ReportSnapshot } from './types';
 import type { ReportView } from './view';
 
@@ -81,9 +81,9 @@ export async function buildReportWord(view: ReportView, snapshot: ReportSnapshot
 
   const body: (Paragraph | Table)[] = [
     text(view.owner, { bold: true, color: MUTED }),
-    ...(snapshot.campaign.cover
-      ? [paragraph([image(Buffer.from(snapshot.campaign.cover, 'base64'), IMAGE_WIDTH, (IMAGE_WIDTH * 560) / 1200, 'غلاف الحملة', 'jpg')])]
-      : []),
+    paragraph([snapshot.campaign.cover
+      ? image(Buffer.from(snapshot.campaign.cover, 'base64'), IMAGE_WIDTH, (IMAGE_WIDTH * 560) / 1200, 'غلاف الحملة', 'jpg')
+      : image(await defaultCover(), IMAGE_WIDTH, (IMAGE_WIDTH * 724) / 1206, 'الجامع الأموي في دمشق', 'jpg')]),
     paragraph([run(view.typeLabel, { bold: true, size: 26, color: GOLD })], { spacing: { before: 500, after: 60 } }),
     paragraph([run(view.campaign.name, { bold: true, size: 52, color: BRAND })], { spacing: { after: 80, line: 276 } }),
     ...(view.title === `${view.typeLabel} — ${view.campaign.name}` ? [] : [text(view.title, { size: 25, color: MUTED })]),

@@ -25,8 +25,10 @@ export async function buildReportExcel(view: ReportView, snapshot: ReportSnapsho
     added.addRows(rows);
     applyRtl(added);
     styleHeader(added.getRow(1));
+    added.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF063C30' } };
     added.eachRow((row, index) => {
-      if (index > 1) row.alignment = { vertical: 'middle', horizontal: 'right', wrapText: true };
+      // وبلا `readingOrder` تنقلب التواريخ العربية داخل الخلية
+      row.alignment = { vertical: 'middle', horizontal: 'right', readingOrder: 'rtl', wrapText: index > 1 };
       row.eachCell((item) => { if (typeof item.value === 'number' && !item.numFmt) item.numFmt = Number.isInteger(item.value) ? '#,##0' : '#,##0.0'; });
     });
     return added;
@@ -51,7 +53,7 @@ export async function buildReportExcel(view: ReportView, snapshot: ReportSnapsho
     { label: 'الحفظ', value: cell(totals.saves) },
     { label: 'المشاهدات', value: cell(totals.views) },
     { label: 'منشورات أُعلنت مشاهداتها', value: totals.viewsReported },
-    { label: 'الوصول', value: MISSING },
+    { label: 'الوصول (للحملة كلّها، إدخال يدوي)', value: cell(snapshot.kpis.find((kpi) => kpi.metric === 'REACH')?.value ?? null) },
     { label: 'نسبة تحقّق الأهداف', value: view.percent?.text ?? '—' },
     ...view.narrative.filter((part) => part.lines.length > 0).map((part) => ({ label: `${part.label} (${part.origin})`, value: part.lines.join('\n') })),
     ...view.dataNotes.map((note, index) => ({ label: index === 0 ? 'قراءة الأرقام' : '', value: note })),
@@ -69,7 +71,7 @@ export async function buildReportExcel(view: ReportView, snapshot: ReportSnapsho
 
   sheet('التطور اليومي', [
     { header: 'اليوم', key: 'date', width: 14 }, { header: 'المنشورات', key: 'posts', width: 14 }, { header: 'التفاعل', key: 'engagement', width: 16 }, { header: 'المشاهدات المعلنة', key: 'views', width: 20 },
-  ], snapshot.series.map((point) => ({ ...point })));
+  ], snapshot.series.map((point) => ({ ...point, views: cell(point.views) })));
 
   const groupRows = (rows: ReportGroup[]) => rows.map((row) => ({
     name: row.name, platform: row.platformName, posts: row.posts, originals: row.originals, likes: cell(row.likes), comments: cell(row.comments),

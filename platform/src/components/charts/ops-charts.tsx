@@ -174,7 +174,8 @@ export function TimeBars({
   bucket,
   height = 240,
 }: {
-  data: Record<string, string | number>[];
+  /** `null` بيانٌ لم يصل: لا عمود له، خلافاً للصفر */
+  data: Record<string, string | number | null>[];
   series: TimeSeriesDef[];
   bucket: TimeBucket;
   height?: number;

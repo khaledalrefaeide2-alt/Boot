@@ -242,10 +242,11 @@ for (const file of routeFiles(apiRoot)) {
     const next = code.slice(start).search(/export async function /);
     const body = code.slice(start, next === -1 ? undefined : start + next);
 
-    if (!/requireCsrf|requireTrustedOrigin/.test(body)) {
+    // `writeCampaign` تجمع الثلاثة، ويُفحص جسدها أدناه
+    if (!/requireCsrf|requireTrustedOrigin|writeCampaign\(/.test(body)) {
       unguarded.push(`${relative} ${match[1]}`);
     }
-    const authed = /requirePermission|requireAnyPermission|requireAuth/.test(body);
+    const authed = /requirePermission|requireAnyPermission|requireAuth|writeCampaign\(/.test(body);
     if (!authed && !PRE_SESSION.includes(relative)) {
       unauthenticated.push(`${relative} ${match[1]}`);
     }
@@ -261,6 +262,12 @@ check(
   'وكلّ مسار مغيّر يتطلّب جلسة — عدا مسارات ما قبل الدخول',
   unauthenticated.length === 0,
   unauthenticated.join('، '),
+);
+check(
+  'وحارس كتابة الحملات يفحص الصلاحية والرمز والحدّ قبل أن يقرأ الحملة',
+  /function writeCampaign\([\s\S]*?await requirePermission\(permission\);\s*await requireCsrf\(\);\s*await guardMutationRate\(actor\.id\);[\s\S]*?await load\(/.test(
+    readCode('src/lib/campaigns/http.ts'),
+  ),
 );
 check(
   'والخروج منها — فلا يُخرَج الموظّف من صفحة خصم',

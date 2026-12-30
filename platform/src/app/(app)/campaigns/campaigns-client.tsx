@@ -165,7 +165,7 @@ function CampaignTile({ campaign, canManage, onArchive }: { campaign: CampaignCa
           {metrics.map(({ label, value, icon: Icon }) => (
             <div key={label} className="min-w-0">
               <dt className="flex items-center gap-1 text-2xs text-muted-foreground"><Icon className="h-3 w-3" aria-hidden />{label}</dt>
-              <dd className="num truncate text-sm font-bold text-heading">{value}</dd>
+              <dd className="truncate text-sm font-bold text-heading">{value}</dd>
             </div>
           ))}
         </dl>

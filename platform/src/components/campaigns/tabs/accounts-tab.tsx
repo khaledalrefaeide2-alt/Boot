@@ -39,7 +39,7 @@ export function AccountsTab({ campaign, canManage }: { campaign: CampaignDetail;
                 <div className="flex items-center gap-3"><PlatformMark code={row.platformCode} /><h3 className="font-bold text-heading">{row.name}</h3></div>
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                   {[['المنشورات', row.posts], ['الحسابات', row.accounts], ['التفاعل', row.engagement], ['المشاهدات', row.views]].map(([label, value]) => (
-                    <div key={label as string}><dt className="text-muted-foreground">{label}</dt><dd className="num text-sm font-bold">{metricText(value as number | null)}</dd></div>
+                    <div key={label as string}><dt className="text-muted-foreground">{label}</dt><dd className="text-sm font-bold"><span className="num">{metricText(value as number | null)}</span></dd></div>
                   ))}
                 </dl>
               </CardBody>

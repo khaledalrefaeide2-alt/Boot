@@ -103,7 +103,7 @@ export function PerformanceTab({ campaign, canManage }: { campaign: CampaignDeta
             <StatCard label="الحسابات المشاركة" value={totals.accounts} icon={METRIC_ICONS.accounts} />
             <StatCard label="المشاهدات المعلنة" value={totals.views ?? MISSING} compact icon={METRIC_ICONS.views} hint={totals.viewsReported < totals.posts ? `بلا مشاهدات معلنة: ${formatNumber(totals.posts - totals.viewsReported)} منشوراً` : undefined} />
             <StatCard label="التفاعل" value={totals.engagement ?? MISSING} compact icon={METRIC_ICONS.engagement} />
-            <StatCard label="الوصول" value={reach?.value ?? MISSING} compact icon={METRIC_ICONS.views} hint={reach?.value != null ? reach.source : 'لا ترسله المنصات، ويُدخل يدوياً في المؤشرات'} />
+            <StatCard label="الوصول" value={reach?.value ?? MISSING} compact icon={METRIC_ICONS.views} hint={reach?.value != null ? `للحملة كلّها · ${reach.source}` : 'لا ترسله المنصات، ويُدخل يدوياً في المؤشرات'} />
           </StatGrid>
 
           {stats.data.comparison && comparing && (
@@ -144,7 +144,7 @@ export function PerformanceTab({ campaign, canManage }: { campaign: CampaignDeta
           </Card>
 
           <ChartFrame
-            title="تطوّر الأداء" description="بحسب يوم نشر المنشور بتوقيت المنصة." isEmpty={stats.data.series.length === 0} height="auto"
+            title="تطوّر الأداء" description={series === 'views' ? 'بحسب يوم نشر المنشور. اليوم الذي بلا عمود لم تُعلَن مشاهداته.' : 'بحسب يوم نشر المنشور بتوقيت المنصة.'} isEmpty={stats.data.series.length === 0} height="auto"
             action={<Segmented size="sm" label="المؤشر" value={series} onChange={setSeries} options={(Object.keys(SERIES) as Series[]).map((value) => ({ value, label: SERIES[value] }))} />}
           >
             <TimeBars data={stats.data.series.map((row) => ({ ...row }))} bucket="day" series={[{ key: series, label: SERIES[series], color: 'var(--chart-1)' }]} />

@@ -54,6 +54,7 @@ function delta(before: number | null | undefined, after: number | null): { text:
 export function buildReportView(snapshot: ReportSnapshot, narrative: ReportNarrative, header: ReportHeader) {
   const { totals, previous, campaign } = snapshot;
   const { unit, buckets } = bucketSeries(snapshot.series);
+  const reach = snapshot.kpis.find((kpi) => kpi.metric === 'REACH');
   const split = ([['الإعجابات', totals.likes], ['التعليقات', totals.comments], ['المشاركات', totals.shares], ['الحفظ', totals.saves]] as const)
     .map(([label, amount]) => ({ label, value: value(amount), amount: amount ?? 0, share: amount !== null && totals.engagement ? formatPercent((amount / totals.engagement) * 100) : MISSING }));
   const card = (label: string, amount: number | null, before: number | null | undefined, hint = '') =>
@@ -104,7 +105,7 @@ export function buildReportView(snapshot: ReportSnapshot, narrative: ReportNarra
       card('الحسابات', totals.accounts, previous?.totals.accounts, `على ${value(snapshot.byPlatform.length)} من المنصات`),
       card('متوسط التفاعل', totals.posts > 0 && totals.engagement !== null ? totals.engagement / totals.posts : null,
         previous && previous.totals.posts > 0 && previous.totals.engagement !== null ? previous.totals.engagement / previous.totals.posts : null, 'للمنشور الواحد'),
-      card('الوصول', null, null, 'لا ترسله المنصات'),
+      card('الوصول', reach?.value ?? null, null, reach?.value == null ? 'لا ترسله المنصات' : `للحملة كلّها · ${reach.source}`),
     ],
     split,
     kpis: snapshot.kpis.map((kpi) => ({

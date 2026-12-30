@@ -228,6 +228,8 @@ async function main() {
     const breakdown = await getCampaignBreakdown(id, { scope: null });
     check('ومجموع المنصات والحسابات والأيام هو الإجمالي',
       [breakdown.byPlatform, breakdown.byAccount, breakdown.series].every((rows) => (rows as { posts: number }[]).reduce((sum, item) => sum + item.posts, 0) === 7));
+    const days = new Map(breakdown.series.map((point) => [point.date, point]));
+    check('ويومٌ لم تُعلَن مشاهداته فارغٌ لا صفر', days.get('2026-03-20')?.views === null && days.get('2026-03-10')?.views === 1000, breakdown.series.filter((point) => point.posts > 0));
     const ranged = await getCampaignTotals(id, { scope: null, range: { from: '2026-03-20', to: '2026-03-25' } });
     check('والفترة تضيّق', ranged.posts === 2, ranged.posts);
     check('وأفضل المنشورات بالترتيب', (await getCampaignTopPosts(id, { scope: null }, 2)).map((item) => item.id).join() === [p(1).id, p(2).id].join());

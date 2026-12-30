@@ -726,7 +726,7 @@ const snippet = readCode('src/components/posts/post-snippet.tsx');
 check('البطاقة تمرّر الحدّ إلى المقتطف', /<PostSnippet text=\{post\.text\} query=\{query\}/.test(card));
 check(
   'والجدول يُبرز كالبطاقة بحدّ سطريه',
-  /PostRow\(\{ post, query \}/.test(card) &&
+  /PostRow\(\{ post, query\b/.test(card) &&
     /<PostSnippet text=\{post\.text\} query=\{query\} limit=\{140\}/.test(card) &&
     /<PostRow[\s\S]{0,120}?query=\{filters\.q\}/.test(
       readCode('src/app/(app)/posts/posts-client.tsx'),
